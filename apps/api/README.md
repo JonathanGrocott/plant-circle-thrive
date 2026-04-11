@@ -1,0 +1,43 @@
+# Plant Circle API (BFF)
+
+Fastify + Prisma API for:
+
+- Catalog sync and delivery (`GET /v1/catalog/plants`)
+- Staff report creation (`POST /v1/reports`)
+- Product deeplink generation (`GET /v1/products/:id/deeplink`)
+- Admin import, curation updates, review queue, and version history
+
+## Setup
+
+```bash
+cp .env.example .env
+pnpm install
+pnpm --filter @plantcircle/api prisma:generate
+pnpm --filter @plantcircle/api prisma:push
+pnpm --filter @plantcircle/api seed:catalog
+pnpm --filter @plantcircle/api dev
+```
+
+If `pnpm install` reports ignored build scripts, run:
+
+```bash
+pnpm --filter @plantcircle/api prisma:generate
+```
+
+before building or running tests.
+
+## Scripts
+
+- `pnpm --filter @plantcircle/api dev`
+- `pnpm --filter @plantcircle/api build`
+- `pnpm --filter @plantcircle/api test`
+- `pnpm --filter @plantcircle/api sync:catalog`
+- `pnpm --filter @plantcircle/api seed:catalog`
+
+## Required Environment Variables
+
+- `DATABASE_URL`
+- `APP_BASE_URL`
+- `PUBLIC_SHOP_URL`
+
+Defaults and examples are in `.env.example`.

@@ -1,0 +1,51 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model PlantProfile {
+  id                 String         @id
+  name               String
+  scientificName     String
+  shortDescription   String
+  minLux             Float
+  maxLux             Float
+  preferredDirections String[]
+  tolerancePercent   Float
+  isBeginnerFriendly Boolean        @default(true)
+  isPetSafe          Boolean        @default(false)
+  productId          String         @unique
+  productPath        String
+  source             String         @default("curated")
+  reviewStatus       String         @default("approved")
+  confidenceScore    Float          @default(1)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  versions           PlantVersion[]
+}
+
+model PlantVersion {
+  id             String      @id @default(cuid())
+  plantProfileId String
+  actor          String      @default("system")
+  changeSummary  String
+  payload        Json
+  createdAt      DateTime    @default(now())
+  plantProfile   PlantProfile @relation(fields: [plantProfileId], references: [id], onDelete: Cascade)
+}
+
+model StaffReport {
+  id               String   @id @default(cuid())
+  customerName     String
+  customerEmail    String
+  staffName        String
+  notes            String
+  snapshot         Json
+  recommendationIds String[]
+  shareToken       String   @unique
+  createdAt        DateTime @default(now())
+}
