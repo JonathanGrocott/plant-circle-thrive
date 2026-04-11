@@ -10,5 +10,7 @@ DerivedData
 dist
 *.xcworkspace/xcuserdata
 *.xcodeproj/xcuserdata
+*.xcodeproj/xcuserdata/**
+**/*.xcodeproj/xcuserdata/**
 *.xcuserstate
 .swiftpm
