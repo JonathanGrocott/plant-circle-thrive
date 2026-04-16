@@ -23,6 +23,7 @@ struct PlantCircleAdvisorApp: App {
             RootTabView()
                 .environment(appState)
                 .modelContainer(container)
+                .preferredColorScheme(.light)
         }
     }
 }

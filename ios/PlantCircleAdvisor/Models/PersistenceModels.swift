@@ -15,6 +15,16 @@ final class CachedPlant {
     var isPetSafe: Bool
     var productID: String
     var productPath: String
+    var productImageURL: String?
+    var careLevelRaw: String?
+    var wateringIntervalDaysMin: Double?
+    var wateringIntervalDaysMax: Double?
+    var humidityPercentMin: Double?
+    var humidityPercentMax: Double?
+    var temperatureCelsiusMin: Double?
+    var temperatureCelsiusMax: Double?
+    var careNotes: String?
+    var careExtractionConfidence: Double?
     var updatedAt: Date
 
     init(
@@ -30,6 +40,16 @@ final class CachedPlant {
         isPetSafe: Bool,
         productID: String,
         productPath: String,
+        productImageURL: String? = nil,
+        careLevelRaw: String? = nil,
+        wateringIntervalDaysMin: Double? = nil,
+        wateringIntervalDaysMax: Double? = nil,
+        humidityPercentMin: Double? = nil,
+        humidityPercentMax: Double? = nil,
+        temperatureCelsiusMin: Double? = nil,
+        temperatureCelsiusMax: Double? = nil,
+        careNotes: String? = nil,
+        careExtractionConfidence: Double? = nil,
         updatedAt: Date = .now
     ) {
         self.id = id
@@ -44,6 +64,16 @@ final class CachedPlant {
         self.isPetSafe = isPetSafe
         self.productID = productID
         self.productPath = productPath
+        self.productImageURL = productImageURL
+        self.careLevelRaw = careLevelRaw
+        self.wateringIntervalDaysMin = wateringIntervalDaysMin
+        self.wateringIntervalDaysMax = wateringIntervalDaysMax
+        self.humidityPercentMin = humidityPercentMin
+        self.humidityPercentMax = humidityPercentMax
+        self.temperatureCelsiusMin = temperatureCelsiusMin
+        self.temperatureCelsiusMax = temperatureCelsiusMax
+        self.careNotes = careNotes
+        self.careExtractionConfidence = careExtractionConfidence
         self.updatedAt = updatedAt
     }
 
@@ -66,7 +96,35 @@ final class CachedPlant {
             isBeginnerFriendly: isBeginnerFriendly,
             isPetSafe: isPetSafe,
             productID: productID,
-            productPath: productPath
+            productPath: productPath,
+            productImageURL: productImageURL,
+            careProfile: careProfile()
+        )
+    }
+
+    private func careProfile() -> PlantCareProfile? {
+        guard
+            let careLevelRaw,
+            let careLevel = CareLevel(rawValue: careLevelRaw)
+        else {
+            return nil
+        }
+
+        let notes = careNotes?
+            .split(separator: "|")
+            .map { String($0) }
+            .filter { !$0.isEmpty } ?? []
+
+        return PlantCareProfile(
+            careLevel: careLevel,
+            wateringIntervalDaysMin: wateringIntervalDaysMin,
+            wateringIntervalDaysMax: wateringIntervalDaysMax,
+            humidityPercentMin: humidityPercentMin,
+            humidityPercentMax: humidityPercentMax,
+            temperatureCelsiusMin: temperatureCelsiusMin,
+            temperatureCelsiusMax: temperatureCelsiusMax,
+            careNotes: notes,
+            extractionConfidence: careExtractionConfidence ?? 0
         )
     }
 }

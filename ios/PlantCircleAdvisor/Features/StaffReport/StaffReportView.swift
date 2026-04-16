@@ -27,15 +27,19 @@ struct StaffReportView: View {
 
             Section("Client") {
                 TextField("Customer Name", text: $customerName)
+                    .plantCircleField()
                 TextField("Customer Email", text: $customerEmail)
                     .textInputAutocapitalization(.never)
                     .keyboardType(.emailAddress)
+                    .plantCircleField()
                 TextField("Staff Name", text: $staffName)
+                    .plantCircleField()
             }
 
             Section("Notes") {
                 TextField("Placement notes", text: $notes, axis: .vertical)
                     .lineLimit(3...6)
+                    .plantCircleField()
             }
 
             Section("Share") {
@@ -54,7 +58,7 @@ struct StaffReportView: View {
 
                 if let statusMessage {
                     Text(statusMessage)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(PlantCircleTheme.secondaryText)
                 }
             }
         }

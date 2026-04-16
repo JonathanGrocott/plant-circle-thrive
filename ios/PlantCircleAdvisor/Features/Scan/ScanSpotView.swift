@@ -7,6 +7,7 @@ struct ScanSpotView: View {
 
     let sensorService: SensorFusionService
     let recommendationEngine: RecommendationEngine
+    private let llmRecommendationService = LLMRecommendationService()
 
     @State private var context = SpotContext(
         roomType: .livingRoom,
@@ -17,6 +18,8 @@ struct ScanSpotView: View {
     @State private var isScanning = false
     @State private var errorMessage: String?
     @State private var showRecommendations = false
+    @State private var permissionStatus = SensorFusionService.PermissionStatus(camera: .notDetermined, location: .notDetermined)
+    @State private var isRequestingPermissions = false
 
     var body: some View {
         Form {
@@ -32,8 +35,20 @@ struct ScanSpotView: View {
             }
 
             Section("Setup") {
-                PermissionsCard {
-                    sensorService.requestPermissions()
+                PermissionsCard(
+                    status: permissionStatus,
+                    isRequesting: isRequestingPermissions
+                ) {
+                    Task {
+                        isRequestingPermissions = true
+                        let updatedStatus = await sensorService.requestPermissions()
+                        await MainActor.run {
+                            permissionStatus = updatedStatus
+                            isRequestingPermissions = false
+                        }
+                    }
+                } openSettingsAction: {
+                    sensorService.openSystemSettings()
                 }
 
                 Picker("Room", selection: $context.roomType) {
@@ -97,6 +112,7 @@ struct ScanSpotView: View {
             RecommendationsView(recommendations: appState.latestRecommendations)
         }
         .task {
+            permissionStatus = sensorService.currentPermissionStatus()
             sensorService.startMonitoring()
             try? CatalogCacheService.ensureSeedData(context: modelContext)
         }
@@ -116,9 +132,16 @@ struct ScanSpotView: View {
         do {
             let plants = try CatalogCacheService.loadPlantProfiles(context: modelContext)
             let recommendations = recommendationEngine.recommend(for: profile, plants: plants)
+            let enrichment = await llmRecommendationService.enrichRecommendations(
+                Array(recommendations.prefix(10)),
+                spot: profile,
+                settings: appState.aiRecommendationSettings
+            )
             appState.latestSnapshot = snapshot
             appState.latestSpotProfile = profile
-            appState.latestRecommendations = Array(recommendations.prefix(10))
+            appState.latestRecommendations = enrichment.recommendations
+            appState.latestRecommendationsUsedAI = enrichment.usedAI
+            appState.latestRecommendationsAIModel = enrichment.model
             showRecommendations = true
             errorMessage = nil
 

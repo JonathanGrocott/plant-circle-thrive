@@ -1,15 +1,123 @@
 import Foundation
 import Observation
+import Security
+
+enum RootTab: String, Codable, Hashable {
+    case advisor
+    case manual
+    case check
+    case report
+    case settings
+}
 
 @Observable
 final class AppState {
+    private enum StorageKey {
+        static let advisorContext = "plantcircle.advisor.context"
+        static let advisorOnboardingComplete = "plantcircle.advisor.onboardingComplete"
+        static let aiRecommendationsEnabled = "plantcircle.ai.enabled"
+        static let aiModel = "plantcircle.ai.model"
+        static let aiAPIKeyAccount = "openai_api_key"
+    }
+
     var mode: UserMode = .consumer
+    var selectedRootTab: RootTab = .advisor
+    var advisorContext: SpotContext {
+        didSet { persistAdvisorContext() }
+    }
+    var hasCompletedAdvisorOnboarding: Bool {
+        didSet {
+            UserDefaults.standard.set(hasCompletedAdvisorOnboarding, forKey: StorageKey.advisorOnboardingComplete)
+        }
+    }
+    var isAdvisorOnboardingPresented: Bool
+    var isARSessionActive = false
     var latestSnapshot: SensorSnapshot?
     var latestARScanSummary: ARScanSummary?
     var latestSpotProfile: SpotProfile?
     var latestRecommendations: [RecommendationScore] = []
+    var latestRecommendationsUsedAI = false
+    var latestRecommendationsAIModel: String?
     var selectedPlant: PlantProfile?
     var apiBaseURL: URL = URL(string: "https://api.plantcircle.local")!
+    var aiRecommendationsEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(aiRecommendationsEnabled, forKey: StorageKey.aiRecommendationsEnabled)
+            if !aiRecommendationsEnabled {
+                latestRecommendationsUsedAI = false
+                latestRecommendationsAIModel = nil
+            }
+        }
+    }
+    var openAIModel: String {
+        didSet {
+            let normalized = openAIModel.trimmingCharacters(in: .whitespacesAndNewlines)
+            let valueToPersist = normalized.isEmpty ? "gpt-4o-mini" : normalized
+            UserDefaults.standard.set(valueToPersist, forKey: StorageKey.aiModel)
+        }
+    }
+    var openAIAPIKey: String {
+        didSet {
+            let trimmed = openAIAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty {
+                KeychainService.delete(account: StorageKey.aiAPIKeyAccount)
+            } else {
+                KeychainService.write(trimmed, account: StorageKey.aiAPIKeyAccount)
+            }
+        }
+    }
+
+    init() {
+        let defaults = UserDefaults.standard
+        let hasCompletedOnboarding = defaults.bool(forKey: StorageKey.advisorOnboardingComplete)
+
+        if
+            let data = defaults.data(forKey: StorageKey.advisorContext),
+            let decoded = try? JSONDecoder().decode(SpotContext.self, from: data)
+        {
+            advisorContext = decoded
+        } else {
+            advisorContext = .default
+        }
+
+        hasCompletedAdvisorOnboarding = hasCompletedOnboarding
+        isAdvisorOnboardingPresented = !hasCompletedOnboarding
+        aiRecommendationsEnabled = defaults.bool(forKey: StorageKey.aiRecommendationsEnabled)
+        openAIModel = defaults.string(forKey: StorageKey.aiModel) ?? "gpt-4o-mini"
+        openAIAPIKey = KeychainService.read(account: StorageKey.aiAPIKeyAccount) ?? ""
+    }
+
+    func completeAdvisorOnboarding() {
+        hasCompletedAdvisorOnboarding = true
+        isAdvisorOnboardingPresented = false
+        isARSessionActive = true
+    }
+
+    func reopenAdvisorOnboarding() {
+        isARSessionActive = false
+        isAdvisorOnboardingPresented = true
+    }
+
+    func activateARSession() {
+        isARSessionActive = true
+    }
+
+    func deactivateARSession() {
+        isARSessionActive = false
+    }
+
+    var aiRecommendationSettings: AIRecommendationSettings {
+        AIRecommendationSettings(
+            enabled: aiRecommendationsEnabled,
+            apiKey: openAIAPIKey.trimmingCharacters(in: .whitespacesAndNewlines),
+            model: openAIModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "gpt-4o-mini" : openAIModel.trimmingCharacters(in: .whitespacesAndNewlines)
+        )
+    }
+
+    private func persistAdvisorContext() {
+        guard let encoded = try? JSONEncoder().encode(advisorContext) else { return }
+        UserDefaults.standard.set(encoded, forKey: StorageKey.advisorContext)
+    }
 }
 
 enum UserMode: String, CaseIterable, Identifiable {
@@ -23,5 +131,58 @@ enum UserMode: String, CaseIterable, Identifiable {
         case .consumer: "Consumer"
         case .staff: "Staff"
         }
+    }
+}
+
+private enum KeychainService {
+    private static let service = "com.plantcircle.advisor"
+
+    static func read(account: String) -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        guard status == errSecSuccess, let data = item as? Data else {
+            return nil
+        }
+
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func write(_ value: String, account: String) {
+        let data = Data(value.utf8)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
+
+        let update: [String: Any] = [
+            kSecValueData as String: data,
+        ]
+
+        let updateStatus = SecItemUpdate(query as CFDictionary, update as CFDictionary)
+        if updateStatus == errSecSuccess {
+            return
+        }
+
+        var insert = query
+        insert[kSecValueData as String] = data
+        SecItemAdd(insert as CFDictionary, nil)
+    }
+
+    static func delete(account: String) {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
+        SecItemDelete(query as CFDictionary)
     }
 }

@@ -17,6 +17,7 @@ Monorepo for the Plant Circle Indoor Advisor platform.
 - Manual scan and plant-check fallback flows
 - Staff report generation flow
 - Plant Circle brand-themed UI system across iOS screens
+- Products API: https://plantcircle.com/products.json?limit=5&page=1
 
 ## Prerequisites
 

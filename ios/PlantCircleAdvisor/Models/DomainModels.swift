@@ -71,6 +71,13 @@ struct SpotContext: Codable, Hashable {
     var windowDistanceMeters: Double
     var windowDirection: WindowDirection
     var obstructionLevel: ObstructionLevel
+
+    static let `default` = SpotContext(
+        roomType: .livingRoom,
+        windowDistanceMeters: 1.5,
+        windowDirection: .east,
+        obstructionLevel: .light
+    )
 }
 
 struct SensorSnapshot: Codable, Hashable {
@@ -88,6 +95,7 @@ struct ARScanSummary: Codable, Hashable {
     var acceptableSamples: Int
     var avoidSamples: Int
     var averageDepthMeters: Double
+    var cameraTravelMeters: Double = 0
 
     var totalSamples: Int {
         bestSamples + acceptableSamples + avoidSamples
@@ -121,6 +129,24 @@ struct LightEnvelope: Codable, Hashable {
     var tolerancePercent: Double
 }
 
+enum CareLevel: String, Codable, CaseIterable {
+    case easy
+    case moderate
+    case advanced
+}
+
+struct PlantCareProfile: Codable, Hashable {
+    var careLevel: CareLevel
+    var wateringIntervalDaysMin: Double?
+    var wateringIntervalDaysMax: Double?
+    var humidityPercentMin: Double?
+    var humidityPercentMax: Double?
+    var temperatureCelsiusMin: Double?
+    var temperatureCelsiusMax: Double?
+    var careNotes: [String]
+    var extractionConfidence: Double
+}
+
 struct PlantProfile: Codable, Identifiable, Hashable {
     var id: String
     var name: String
@@ -131,6 +157,80 @@ struct PlantProfile: Codable, Identifiable, Hashable {
     var isPetSafe: Bool
     var productID: String
     var productPath: String
+    var productImageURL: String?
+    var careProfile: PlantCareProfile? = nil
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case scientificName
+        case shortDescription
+        case lightEnvelope
+        case isBeginnerFriendly
+        case isPetSafe
+        case productID
+        case productId
+        case productPath
+        case productImageURL
+        case careProfile
+    }
+
+    init(
+        id: String,
+        name: String,
+        scientificName: String,
+        shortDescription: String,
+        lightEnvelope: LightEnvelope,
+        isBeginnerFriendly: Bool,
+        isPetSafe: Bool,
+        productID: String,
+        productPath: String,
+        productImageURL: String?,
+        careProfile: PlantCareProfile? = nil
+    ) {
+        self.id = id
+        self.name = name
+        self.scientificName = scientificName
+        self.shortDescription = shortDescription
+        self.lightEnvelope = lightEnvelope
+        self.isBeginnerFriendly = isBeginnerFriendly
+        self.isPetSafe = isPetSafe
+        self.productID = productID
+        self.productPath = productPath
+        self.productImageURL = productImageURL
+        self.careProfile = careProfile
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        scientificName = try container.decode(String.self, forKey: .scientificName)
+        shortDescription = try container.decode(String.self, forKey: .shortDescription)
+        lightEnvelope = try container.decode(LightEnvelope.self, forKey: .lightEnvelope)
+        isBeginnerFriendly = try container.decode(Bool.self, forKey: .isBeginnerFriendly)
+        isPetSafe = try container.decode(Bool.self, forKey: .isPetSafe)
+        productID = try container.decodeIfPresent(String.self, forKey: .productID)
+            ?? container.decode(String.self, forKey: .productId)
+        productPath = try container.decode(String.self, forKey: .productPath)
+        productImageURL = try container.decodeIfPresent(String.self, forKey: .productImageURL)
+        careProfile = try container.decodeIfPresent(PlantCareProfile.self, forKey: .careProfile)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(name, forKey: .name)
+        try container.encode(scientificName, forKey: .scientificName)
+        try container.encode(shortDescription, forKey: .shortDescription)
+        try container.encode(lightEnvelope, forKey: .lightEnvelope)
+        try container.encode(isBeginnerFriendly, forKey: .isBeginnerFriendly)
+        try container.encode(isPetSafe, forKey: .isPetSafe)
+        try container.encode(productID, forKey: .productID)
+        try container.encode(productPath, forKey: .productPath)
+        try container.encodeIfPresent(productImageURL, forKey: .productImageURL)
+        try container.encodeIfPresent(careProfile, forKey: .careProfile)
+    }
 }
 
 enum PlacementZone: String, Codable {

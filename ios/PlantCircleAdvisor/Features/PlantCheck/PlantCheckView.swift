@@ -4,6 +4,7 @@ import SwiftUI
 struct PlantCheckView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.openURL) private var openURL
 
     let recommendationEngine: RecommendationEngine
 
@@ -29,6 +30,30 @@ struct PlantCheckView: View {
                     ForEach(plants, id: \.id) { plant in
                         Text(plant.name).tag(Optional(plant.id))
                     }
+                }
+
+                if let selectedPlant {
+                    VStack(alignment: .leading, spacing: 12) {
+                        PlantProductImageView(urlString: selectedPlant.productImageURL, height: 170, cornerRadius: 18)
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(selectedPlant.name)
+                                .font(.headline)
+                                .foregroundStyle(PlantCircleTheme.title)
+                            Text(selectedPlant.scientificName)
+                                .font(.subheadline)
+                                .foregroundStyle(PlantCircleTheme.secondaryText)
+                            Text(selectedPlant.shortDescription)
+                                .font(.footnote)
+                                .foregroundStyle(PlantCircleTheme.body)
+                        }
+
+                        Button("Open Product") {
+                            openURL(DeepLinkService.storefrontProductURL(path: selectedPlant.productPath))
+                        }
+                        .buttonStyle(PlantCircleSecondaryButtonStyle())
+                    }
+                    .padding(.vertical, 6)
                 }
             }
 
@@ -75,6 +100,10 @@ struct PlantCheckView: View {
                 selectedPlantID = plants.first?.id
             }
         }
+        .onChange(of: appState.selectedPlant?.id) { _, newValue in
+            guard let newValue else { return }
+            selectedPlantID = newValue
+        }
     }
 
     private func evaluate() {
@@ -87,5 +116,10 @@ struct PlantCheckView: View {
         }
 
         result = recommendationEngine.evaluate(plant: plant, for: latestSpot)
+    }
+
+    private var selectedPlant: PlantProfile? {
+        guard let selectedPlantID else { return nil }
+        return plants.first(where: { $0.id == selectedPlantID })
     }
 }

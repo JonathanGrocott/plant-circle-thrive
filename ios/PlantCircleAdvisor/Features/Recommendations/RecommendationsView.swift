@@ -25,6 +25,7 @@ enum RecommendationSource {
 
 struct RecommendationsView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
 
     let recommendations: [RecommendationScore]
@@ -44,16 +45,17 @@ struct RecommendationsView: View {
                 summaryHeader
 
                 Button {
-                    openURL(URL(string: "https://plantcircle.com")!)
+                    openURL(DeepLinkService.storefrontHomeURL())
                 } label: {
                     Text("Open Plant Circle Storefront")
+                        .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(PlantCircleSecondaryButtonStyle())
 
                 if recommendations.isEmpty {
                     Text("No matches found yet. Try a fresh scan.")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(PlantCircleTheme.secondaryText)
                         .plantCircleCard()
                 } else {
                     ForEach(recommendations) { item in
@@ -73,7 +75,7 @@ struct RecommendationsView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(source.subtitle)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(PlantCircleTheme.secondaryText)
 
             if let spotProfile {
                 HStack(spacing: 14) {
@@ -86,7 +88,16 @@ struct RecommendationsView: View {
             if let scanSummary {
                 Text("AR samples: \(scanSummary.totalSamples) • best zones: \(scanSummary.bestSamples)")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(PlantCircleTheme.secondaryText)
+            }
+
+            if appState.latestRecommendationsUsedAI {
+                Text("AI recommendations used\(appState.latestRecommendationsAIModel.map { " (\($0))" } ?? "")")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.green)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Color.green.opacity(0.15), in: Capsule())
             }
         }
         .plantCircleCard()
@@ -97,7 +108,7 @@ struct RecommendationsView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(PlantCircleTheme.secondaryText)
             Text(value)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(PlantCircleTheme.body)
@@ -107,6 +118,8 @@ struct RecommendationsView: View {
     @ViewBuilder
     private func recommendationCard(_ item: RecommendationScore) -> some View {
         VStack(alignment: .leading, spacing: 10) {
+            PlantProductImageView(urlString: item.plant.productImageURL)
+
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(item.plant.name)
@@ -114,11 +127,12 @@ struct RecommendationsView: View {
                         .foregroundStyle(PlantCircleTheme.title)
                     Text(item.plant.scientificName)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(PlantCircleTheme.secondaryText)
                 }
                 Spacer()
                 Text("\(Int(item.score * 100))")
                     .font(.headline.monospacedDigit())
+                    .foregroundStyle(PlantCircleTheme.body)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
                     .background(zoneColor(item.placementZone).opacity(0.2), in: Capsule())
@@ -128,20 +142,39 @@ struct RecommendationsView: View {
                 .font(.callout)
                 .foregroundStyle(PlantCircleTheme.body)
 
+            if let care = item.plant.careProfile {
+                HStack(spacing: 8) {
+                    Text("Care: \(care.careLevel.rawValue.capitalized)")
+                    if let minDays = care.wateringIntervalDaysMin, let maxDays = care.wateringIntervalDaysMax {
+                        Text("Water: \(Int(minDays))-\(Int(maxDays))d")
+                    }
+                    if let humidityMin = care.humidityPercentMin, let humidityMax = care.humidityPercentMax {
+                        Text("Humidity: \(Int(humidityMin))-\(Int(humidityMax))%")
+                    }
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(PlantCircleTheme.secondaryText)
+            }
+
             ForEach(item.reasons, id: \.self) { reason in
                 Text("• \(reason)")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(PlantCircleTheme.secondaryText)
             }
 
             HStack(spacing: 10) {
                 Button("Check This Plant") {
                     appState.selectedPlant = item.plant
+                    appState.selectedRootTab = .check
+                    dismiss()
                 }
                 .buttonStyle(PlantCircleSecondaryButtonStyle())
 
-                Button("Open Product") {
-                    openURL(DeepLinkService.fallbackProductURL(path: item.plant.productPath))
+                Button {
+                    openURL(DeepLinkService.storefrontProductURL(path: item.plant.productPath))
+                } label: {
+                    Text("Open Product")
+                        .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(PlantCirclePrimaryButtonStyle())
             }

@@ -23,8 +23,10 @@ targets:
       - path: Features
       - path: Models
       - path: Services
-    resources:
       - path: Resources
+        buildPhase: resources
+        excludes:
+          - Info.plist
     settings:
       base:
         INFOPLIST_FILE: Resources/Info.plist

@@ -9,6 +9,7 @@ struct SettingsView: View {
 
     @State private var apiBaseURLText = ""
     @State private var syncStatus = ""
+    @State private var showAPIKey = false
 
     var body: some View {
         @Bindable var bindableAppState = appState
@@ -38,6 +39,7 @@ struct SettingsView: View {
                 TextField("API Base URL", text: $apiBaseURLText)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .plantCircleField()
 
                 Button("Save API URL") {
                     if let url = URL(string: apiBaseURLText) {
@@ -56,8 +58,33 @@ struct SettingsView: View {
                 if !syncStatus.isEmpty {
                     Text(syncStatus)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(PlantCircleTheme.secondaryText)
                 }
+            }
+
+            Section("AI Recommendations") {
+                Toggle("Enable AI Recommendation Enhancements", isOn: $bindableAppState.aiRecommendationsEnabled)
+
+                Toggle("Show API Key", isOn: $showAPIKey)
+
+                if showAPIKey {
+                    TextField("OpenAI API Key", text: $bindableAppState.openAIAPIKey)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .plantCircleField()
+                } else {
+                    SecureField("OpenAI API Key", text: $bindableAppState.openAIAPIKey)
+                        .plantCircleField()
+                }
+
+                TextField("OpenAI Model", text: $bindableAppState.openAIModel)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .plantCircleField()
+
+                Text("When enabled and key is set, scan recommendations are enriched with AI and tagged in results.")
+                    .font(.footnote)
+                    .foregroundStyle(PlantCircleTheme.secondaryText)
             }
         }
         .plantCircleForm()

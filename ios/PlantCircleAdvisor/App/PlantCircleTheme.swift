@@ -1,6 +1,7 @@
 import SwiftUI
 
 enum PlantCircleTheme {
+    static let logoURL = URL(string: "https://plantcircle.com/cdn/shop/files/PlantCircle_Logo_black_733c9781-3208-44ac-b6ce-ccdfba199d57.png?v=1724519384&width=320")
     static let brand = Color(red: 100.0 / 255.0, green: 144.0 / 255.0, blue: 132.0 / 255.0)
     static let accent = Color(red: 190.0 / 255.0, green: 136.0 / 255.0, blue: 104.0 / 255.0)
     static let sage = Color(red: 223.0 / 255.0, green: 232.0 / 255.0, blue: 226.0 / 255.0)
@@ -9,13 +10,16 @@ enum PlantCircleTheme {
     static let border = Color(red: 231.0 / 255.0, green: 229.0 / 255.0, blue: 220.0 / 255.0)
     static let title = Color.black
     static let body = Color(red: 25.0 / 255.0, green: 20.0 / 255.0, blue: 21.0 / 255.0)
+    static let secondaryText = Color(red: 74.0 / 255.0, green: 79.0 / 255.0, blue: 77.0 / 255.0)
+    static let tertiaryText = Color(red: 98.0 / 255.0, green: 104.0 / 255.0, blue: 101.0 / 255.0)
+    static let fieldFill = Color(red: 252.0 / 255.0, green: 251.0 / 255.0, blue: 248.0 / 255.0)
 
     static let cardCornerRadius: CGFloat = 16
     static let buttonCornerRadius: CGFloat = 12
 
     static var backgroundGradient: LinearGradient {
         LinearGradient(
-            colors: [canvas, sage.opacity(0.45), canvas],
+            colors: [canvas, sage.opacity(0.55), canvas, accent.opacity(0.07)],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
@@ -51,9 +55,9 @@ struct PlantCircleSecondaryButtonStyle: ButtonStyle {
             .font(.headline)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .foregroundStyle(PlantCircleTheme.brand)
+            .foregroundStyle(PlantCircleTheme.body)
             .frame(maxWidth: .infinity)
-            .background(PlantCircleTheme.surface.opacity(configuration.isPressed ? 0.78 : 0.94), in: RoundedRectangle(cornerRadius: PlantCircleTheme.buttonCornerRadius))
+            .background(PlantCircleTheme.surface.opacity(configuration.isPressed ? 0.82 : 0.96), in: RoundedRectangle(cornerRadius: PlantCircleTheme.buttonCornerRadius))
             .overlay(
                 RoundedRectangle(cornerRadius: PlantCircleTheme.buttonCornerRadius)
                     .stroke(PlantCircleTheme.brand, lineWidth: 1)
@@ -71,6 +75,23 @@ struct PlantCircleCardModifier: ViewModifier {
                     .stroke(PlantCircleTheme.border, lineWidth: 1)
             )
             .shadow(color: PlantCircleTheme.brand.opacity(0.08), radius: 12, x: 0, y: 6)
+    }
+}
+
+struct PlantCircleFieldModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(.vertical, 8)
+            .padding(.horizontal, 10)
+            .foregroundStyle(PlantCircleTheme.body)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(PlantCircleTheme.fieldFill)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(PlantCircleTheme.border, lineWidth: 1)
+            )
     }
 }
 
@@ -125,31 +146,67 @@ struct PlantCircleBotanicalBackground: View {
     }
 }
 
+struct PlantCircleLogoView: View {
+    var height: CGFloat = 28
+
+    var body: some View {
+        Group {
+            if let logoURL = PlantCircleTheme.logoURL {
+                AsyncImage(url: logoURL) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image
+                            .resizable()
+                            .scaledToFit()
+                    default:
+                        fallbackLogo
+                    }
+                }
+            } else {
+                fallbackLogo
+            }
+        }
+        .frame(height: height)
+        .accessibilityLabel("Plant Circle")
+    }
+
+    private var fallbackLogo: some View {
+        Text("Plant Circle")
+            .font(.headline.weight(.semibold))
+            .foregroundStyle(PlantCircleTheme.body)
+    }
+}
+
 struct PlantCircleHeroCard: View {
     let title: String
     let subtitle: String
     var symbol: String = "leaf.circle.fill"
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            ZStack {
-                Circle()
-                    .fill(PlantCircleTheme.brand.opacity(0.14))
-                    .frame(width: 44, height: 44)
-                Image(systemName: symbol)
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(PlantCircleTheme.brand)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center, spacing: 12) {
+                PlantCircleLogoView(height: 26)
+
+                Spacer()
+
+                ZStack {
+                    Circle()
+                        .fill(PlantCircleTheme.brand.opacity(0.14))
+                        .frame(width: 40, height: 40)
+                    Image(systemName: symbol)
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(PlantCircleTheme.brand)
+                }
             }
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text(title)
-                    .font(.headline)
+                    .font(.title3.weight(.semibold))
                     .foregroundStyle(PlantCircleTheme.title)
                 Text(subtitle)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(PlantCircleTheme.secondaryText)
             }
-            Spacer()
         }
         .plantCircleCard()
     }
@@ -166,5 +223,9 @@ extension View {
 
     func plantCircleScreen() -> some View {
         modifier(PlantCircleScreenModifier())
+    }
+
+    func plantCircleField() -> some View {
+        modifier(PlantCircleFieldModifier())
     }
 }

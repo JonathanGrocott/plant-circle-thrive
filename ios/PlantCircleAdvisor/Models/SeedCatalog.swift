@@ -16,7 +16,8 @@ enum SeedCatalog {
             isBeginnerFriendly: true,
             isPetSafe: false,
             productID: "pc_monstera_deliciosa",
-            productPath: "/products/monstera-deliciosa"
+            productPath: "/products/monstera-deliciosa-xl-2",
+            productImageURL: nil
         ),
         PlantProfile(
             id: "zamioculcas-zamiifolia",
@@ -32,7 +33,8 @@ enum SeedCatalog {
             isBeginnerFriendly: true,
             isPetSafe: false,
             productID: "pc_zz_plant",
-            productPath: "/products/zz-plant"
+            productPath: "/products/zamioculcas-zamiifolia-zz-plant",
+            productImageURL: nil
         ),
         PlantProfile(
             id: "calathea-orbifolia",
@@ -48,7 +50,8 @@ enum SeedCatalog {
             isBeginnerFriendly: false,
             isPetSafe: true,
             productID: "pc_calathea_orbifolia",
-            productPath: "/products/calathea-orbifolia"
+            productPath: "/products/calathea-orbifolia-m",
+            productImageURL: nil
         ),
         PlantProfile(
             id: "epipremnum-aureum",
@@ -64,7 +67,8 @@ enum SeedCatalog {
             isBeginnerFriendly: true,
             isPetSafe: false,
             productID: "pc_golden_pothos",
-            productPath: "/products/golden-pothos"
+            productPath: "/products/epipremnum-aureum-medium",
+            productImageURL: nil
         ),
         PlantProfile(
             id: "sansevieria-trifasciata",
@@ -80,7 +84,8 @@ enum SeedCatalog {
             isBeginnerFriendly: true,
             isPetSafe: false,
             productID: "pc_snake_plant",
-            productPath: "/products/snake-plant"
+            productPath: "/products/sansevieria-laurentii-xl",
+            productImageURL: nil
         )
     ]
 }

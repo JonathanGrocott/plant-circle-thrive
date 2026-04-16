@@ -1,13 +1,41 @@
 import ARKit
+import AVFoundation
 import CoreLocation
 import Foundation
+import UIKit
 
 final class SensorFusionService: NSObject {
+    struct PermissionStatus: Equatable {
+        let camera: AVAuthorizationStatus
+        let location: CLAuthorizationStatus
+
+        var isCameraAuthorized: Bool {
+            camera == .authorized
+        }
+
+        var isLocationAuthorized: Bool {
+            location == .authorizedAlways || location == .authorizedWhenInUse
+        }
+
+        var canStartAR: Bool {
+            isCameraAuthorized
+        }
+
+        var isCameraDenied: Bool {
+            camera == .denied || camera == .restricted
+        }
+
+        var isLocationDenied: Bool {
+            location == .denied || location == .restricted
+        }
+    }
+
     private let locationManager = CLLocationManager()
     private let arSession = ARSession()
 
     private var latestHeading: CLLocationDirection?
     private var latestLuxEstimate: Double?
+    private var locationAuthorizationContinuation: CheckedContinuation<CLAuthorizationStatus, Never>?
 
     override init() {
         super.init()
@@ -15,20 +43,36 @@ final class SensorFusionService: NSObject {
         arSession.delegate = self
     }
 
-    func requestPermissions() {
-        if locationManager.authorizationStatus == .notDetermined {
-            locationManager.requestWhenInUseAuthorization()
-        }
+    func currentPermissionStatus() -> PermissionStatus {
+        PermissionStatus(
+            camera: AVCaptureDevice.authorizationStatus(for: .video),
+            location: locationManager.authorizationStatus
+        )
+    }
 
-        if CLLocationManager.headingAvailable() {
+    func requestPermissions() async -> PermissionStatus {
+        async let cameraStatus = requestCameraAccessIfNeeded()
+        async let locationStatus = requestLocationAccessIfNeeded()
+
+        let resolvedStatus = PermissionStatus(
+            camera: await cameraStatus,
+            location: await locationStatus
+        )
+
+        if resolvedStatus.isLocationAuthorized, CLLocationManager.headingAvailable() {
             locationManager.startUpdatingHeading()
         }
+
+        return resolvedStatus
+    }
+
+    func openSystemSettings() {
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        UIApplication.shared.open(url)
     }
 
     func startMonitoring() {
-        if CLLocationManager.headingAvailable() {
-            locationManager.startUpdatingHeading()
-        }
+        startHeadingMonitoring()
 
         let configuration = ARWorldTrackingConfiguration()
         configuration.environmentTexturing = .automatic
@@ -41,8 +85,19 @@ final class SensorFusionService: NSObject {
     }
 
     func stopMonitoring() {
-        locationManager.stopUpdatingHeading()
+        stopHeadingMonitoring()
         arSession.pause()
+    }
+
+    func startHeadingMonitoring() {
+        let permissions = currentPermissionStatus()
+        if permissions.isLocationAuthorized, CLLocationManager.headingAvailable() {
+            locationManager.startUpdatingHeading()
+        }
+    }
+
+    func stopHeadingMonitoring() {
+        locationManager.stopUpdatingHeading()
     }
 
     func captureSnapshot(context: SpotContext) async -> SensorSnapshot {
@@ -99,11 +154,47 @@ final class SensorFusionService: NSObject {
         let luxFactor = boundedLux / 5000
         return min(0.99, base + (0.1 * luxFactor))
     }
+
+    private func requestCameraAccessIfNeeded() async -> AVAuthorizationStatus {
+        let status = AVCaptureDevice.authorizationStatus(for: .video)
+
+        switch status {
+        case .authorized, .denied, .restricted:
+            return status
+        case .notDetermined:
+            let granted = await AVCaptureDevice.requestAccess(for: .video)
+            return granted ? .authorized : .denied
+        @unknown default:
+            return status
+        }
+    }
+
+    private func requestLocationAccessIfNeeded() async -> CLAuthorizationStatus {
+        let status = locationManager.authorizationStatus
+
+        switch status {
+        case .authorizedAlways, .authorizedWhenInUse, .denied, .restricted:
+            return status
+        case .notDetermined:
+            return await withCheckedContinuation { continuation in
+                locationAuthorizationContinuation = continuation
+                locationManager.requestWhenInUseAuthorization()
+            }
+        @unknown default:
+            return status
+        }
+    }
 }
 
 extension SensorFusionService: CLLocationManagerDelegate {
     func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
         latestHeading = newHeading.magneticHeading
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        guard let continuation = locationAuthorizationContinuation else { return }
+        continuation.resume(returning: manager.authorizationStatus)
+        locationAuthorizationContinuation = nil
     }
 }
 

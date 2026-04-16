@@ -44,6 +44,16 @@ enum CatalogCacheService {
                 existing.isPetSafe = plant.isPetSafe
                 existing.productID = plant.productID
                 existing.productPath = plant.productPath
+                existing.productImageURL = plant.productImageURL
+                existing.careLevelRaw = plant.careProfile?.careLevel.rawValue
+                existing.wateringIntervalDaysMin = plant.careProfile?.wateringIntervalDaysMin
+                existing.wateringIntervalDaysMax = plant.careProfile?.wateringIntervalDaysMax
+                existing.humidityPercentMin = plant.careProfile?.humidityPercentMin
+                existing.humidityPercentMax = plant.careProfile?.humidityPercentMax
+                existing.temperatureCelsiusMin = plant.careProfile?.temperatureCelsiusMin
+                existing.temperatureCelsiusMax = plant.careProfile?.temperatureCelsiusMax
+                existing.careNotes = plant.careProfile?.careNotes.joined(separator: "|")
+                existing.careExtractionConfidence = plant.careProfile?.extractionConfidence
                 existing.updatedAt = .now
             } else {
                 context.insert(cacheModel(from: plant))
@@ -66,7 +76,17 @@ enum CatalogCacheService {
             isBeginnerFriendly: plant.isBeginnerFriendly,
             isPetSafe: plant.isPetSafe,
             productID: plant.productID,
-            productPath: plant.productPath
+            productPath: plant.productPath,
+            productImageURL: plant.productImageURL,
+            careLevelRaw: plant.careProfile?.careLevel.rawValue,
+            wateringIntervalDaysMin: plant.careProfile?.wateringIntervalDaysMin,
+            wateringIntervalDaysMax: plant.careProfile?.wateringIntervalDaysMax,
+            humidityPercentMin: plant.careProfile?.humidityPercentMin,
+            humidityPercentMax: plant.careProfile?.humidityPercentMax,
+            temperatureCelsiusMin: plant.careProfile?.temperatureCelsiusMin,
+            temperatureCelsiusMax: plant.careProfile?.temperatureCelsiusMax,
+            careNotes: plant.careProfile?.careNotes.joined(separator: "|"),
+            careExtractionConfidence: plant.careProfile?.extractionConfidence
         )
     }
 }
