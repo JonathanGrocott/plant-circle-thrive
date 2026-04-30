@@ -4,7 +4,6 @@ struct RootTabView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.modelContext) private var modelContext
 
-    private let apiClient = APIClient()
     private let sensorService = SensorFusionService()
     private let recommendationEngine = RecommendationEngine()
 
@@ -37,7 +36,7 @@ struct RootTabView: View {
             }
 
             NavigationStack {
-                StaffReportView(apiClient: apiClient)
+                StaffReportView()
             }
             .tag(RootTab.report)
             .tabItem {
@@ -45,7 +44,7 @@ struct RootTabView: View {
             }
 
             NavigationStack {
-                SettingsView(apiClient: apiClient)
+                SettingsView()
             }
             .tag(RootTab.settings)
             .tabItem {

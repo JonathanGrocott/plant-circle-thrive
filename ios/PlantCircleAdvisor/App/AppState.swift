@@ -18,9 +18,14 @@ final class AppState {
         static let aiRecommendationsEnabled = "plantcircle.ai.enabled"
         static let aiModel = "plantcircle.ai.model"
         static let aiAPIKeyAccount = "openai_api_key"
+        static let userMode = "plantcircle.user.mode"
     }
 
-    var mode: UserMode = .consumer
+    var mode: UserMode {
+        didSet {
+            UserDefaults.standard.set(mode.rawValue, forKey: StorageKey.userMode)
+        }
+    }
     var selectedRootTab: RootTab = .advisor
     var advisorContext: SpotContext {
         didSet { persistAdvisorContext() }
@@ -39,7 +44,6 @@ final class AppState {
     var latestRecommendationsUsedAI = false
     var latestRecommendationsAIModel: String?
     var selectedPlant: PlantProfile?
-    var apiBaseURL: URL = URL(string: "https://api.plantcircle.local")!
     var aiRecommendationsEnabled: Bool {
         didSet {
             UserDefaults.standard.set(aiRecommendationsEnabled, forKey: StorageKey.aiRecommendationsEnabled)
@@ -82,6 +86,9 @@ final class AppState {
 
         hasCompletedAdvisorOnboarding = hasCompletedOnboarding
         isAdvisorOnboardingPresented = !hasCompletedOnboarding
+        mode = defaults.string(forKey: StorageKey.userMode)
+            .flatMap(UserMode.init(rawValue:))
+            ?? .consumer
         aiRecommendationsEnabled = defaults.bool(forKey: StorageKey.aiRecommendationsEnabled)
         openAIModel = defaults.string(forKey: StorageKey.aiModel) ?? "gpt-4o-mini"
         openAIAPIKey = KeychainService.read(account: StorageKey.aiAPIKeyAccount) ?? ""

@@ -109,7 +109,10 @@ struct ScanSpotView: View {
         .plantCircleScreen()
         .navigationTitle("Scan Spot")
         .navigationDestination(isPresented: $showRecommendations) {
-            RecommendationsView(recommendations: appState.latestRecommendations)
+            RecommendationsView(
+                recommendations: appState.latestRecommendations,
+                recommendationEngine: recommendationEngine
+            )
         }
         .task {
             permissionStatus = sensorService.currentPermissionStatus()

@@ -43,6 +43,12 @@ pnpm --filter @plantcircle/api seed:catalog
 pnpm --filter @plantcircle/api dev
 ```
 
+## Demo Prep
+
+For the current iPhone demo flow, the app refreshes the plant catalog directly from the public Plant Circle storefront feed on launch. The iOS app does not need a local API endpoint for catalog refresh or report email.
+
+See [Demo Runbook](/Users/jg/Documents/github/plant-circle-thrive/DEMO_RUNBOOK.md) for the step-by-step pre-demo catalog checklist.
+
 ## Admin Setup
 
 ```bash

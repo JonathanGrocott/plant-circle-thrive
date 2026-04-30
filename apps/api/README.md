@@ -40,4 +40,13 @@ before building or running tests.
 - `APP_BASE_URL`
 - `PUBLIC_SHOP_URL`
 
+## Optional Report Email
+
+`POST /v1/reports` creates the report either way. To also email the report to the submitted customer email, configure Resend:
+
+- `RESEND_API_KEY`
+- `REPORT_FROM_EMAIL`
+- `REPORT_FROM_NAME`
+- `REPORT_REPLY_TO_EMAIL`
+
 Defaults and examples are in `.env.example`.

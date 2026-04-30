@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 enum RecommendationSource {
     case manualScan
@@ -26,14 +27,22 @@ enum RecommendationSource {
 struct RecommendationsView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
     @Environment(\.openURL) private var openURL
 
     let recommendations: [RecommendationScore]
+    let recommendationEngine: RecommendationEngine
     var source: RecommendationSource = .manualScan
     var scanSummary: ARScanSummary? = nil
     var spotProfile: SpotProfile? = nil
+    var onStartOver: (() -> Void)? = nil
+
+    @State private var catalogPlantsByID: [String: PlantProfile] = [:]
+    @State private var plantCheckRoute: PlantProfile?
 
     var body: some View {
+        let displayScores = makeDisplayScores()
+
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 PlantCircleHeroCard(
@@ -52,6 +61,20 @@ struct RecommendationsView: View {
                 }
                 .buttonStyle(PlantCircleSecondaryButtonStyle())
 
+                if source == .arScan {
+                    Button {
+                        if let onStartOver {
+                            onStartOver()
+                        } else {
+                            dismiss()
+                        }
+                    } label: {
+                        Text("Do Another Scan")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(PlantCircleSecondaryButtonStyle())
+                }
+
                 if recommendations.isEmpty {
                     Text("No matches found yet. Try a fresh scan.")
                         .font(.subheadline)
@@ -59,7 +82,7 @@ struct RecommendationsView: View {
                         .plantCircleCard()
                 } else {
                     ForEach(recommendations) { item in
-                        recommendationCard(item)
+                        recommendationCard(item, displayScore: displayScores[item.id] ?? roundedScore(for: item))
                     }
                 }
             }
@@ -68,6 +91,20 @@ struct RecommendationsView: View {
         .background(Color.clear)
         .plantCircleScreen()
         .navigationTitle(source.title)
+        .navigationDestination(item: $plantCheckRoute) { _ in
+            PlantCheckView(
+                recommendationEngine: recommendationEngine,
+                isPresentedFromRecommendations: true
+            )
+        }
+        .task {
+            do {
+                let plants = try CatalogCacheService.loadPlantProfiles(context: modelContext)
+                catalogPlantsByID = Dictionary(uniqueKeysWithValues: plants.map { ($0.id, $0) })
+            } catch {
+                catalogPlantsByID = [:]
+            }
+        }
     }
 
     @ViewBuilder
@@ -116,7 +153,7 @@ struct RecommendationsView: View {
     }
 
     @ViewBuilder
-    private func recommendationCard(_ item: RecommendationScore) -> some View {
+    private func recommendationCard(_ item: RecommendationScore, displayScore: Int) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             PlantProductImageView(urlString: item.plant.productImageURL)
 
@@ -130,7 +167,7 @@ struct RecommendationsView: View {
                         .foregroundStyle(PlantCircleTheme.secondaryText)
                 }
                 Spacer()
-                Text("\(Int(item.score * 100))")
+                Text("\(displayScore)")
                     .font(.headline.monospacedDigit())
                     .foregroundStyle(PlantCircleTheme.body)
                     .padding(.horizontal, 10)
@@ -162,24 +199,49 @@ struct RecommendationsView: View {
                     .foregroundStyle(PlantCircleTheme.secondaryText)
             }
 
-            HStack(spacing: 10) {
-                Button("Check This Plant") {
-                    appState.selectedPlant = item.plant
-                    appState.selectedRootTab = .check
-                    dismiss()
-                }
-                .buttonStyle(PlantCircleSecondaryButtonStyle())
-
+            VStack(spacing: 10) {
                 Button {
-                    openURL(DeepLinkService.storefrontProductURL(path: item.plant.productPath))
+                    checkPlant(item.plant)
                 } label: {
-                    Text("Open Product")
+                    Text("Check This Plant")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(PlantCirclePrimaryButtonStyle())
+                .buttonStyle(PlantCircleSecondaryButtonStyle())
             }
         }
         .plantCircleCard()
+    }
+
+    private func checkPlant(_ plant: PlantProfile) {
+        let resolvedPlant = catalogPlantsByID[plant.id] ?? plant
+        appState.selectedPlant = resolvedPlant
+        plantCheckRoute = resolvedPlant
+    }
+
+    private func makeDisplayScores() -> [String: Int] {
+        var usedScores = Set<Int>()
+        var scores: [String: Int] = [:]
+
+        for (index, item) in recommendations.enumerated() {
+            var score = min(99, max(1, roundedScore(for: item) - index))
+
+            while usedScores.contains(score), score > 1 {
+                score -= 1
+            }
+
+            while usedScores.contains(score), score < 99 {
+                score += 1
+            }
+
+            usedScores.insert(score)
+            scores[item.id] = score
+        }
+
+        return scores
+    }
+
+    private func roundedScore(for item: RecommendationScore) -> Int {
+        min(99, max(1, Int((item.score * 100).rounded())))
     }
 
     private func zoneColor(_ zone: PlacementZone) -> Color {

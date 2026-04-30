@@ -44,11 +44,24 @@ struct RecommendationEngine {
         plants
             .map { plant in
                 let lightScore = scoreLightMatch(lux: spot.normalizedLux, envelope: plant.lightEnvelope)
+                let idealFitScore = scoreIdealLightFit(lux: spot.normalizedLux, envelope: plant.lightEnvelope)
                 let directionScore = scoreDirectionMatch(spot: spot, envelope: plant.lightEnvelope)
                 let careScore = scoreCareContext(plant: plant, spot: spot)
-                let beginnerBonus = plant.isBeginnerFriendly ? 0.08 : 0
-                let confidenceWeight = spot.confidence * 0.10
-                let total = min(1.0, (lightScore * 0.52) + (directionScore * 0.16) + (careScore * 0.14) + beginnerBonus + confidenceWeight)
+                let specificityScore = scoreCatalogSpecificity(plant: plant)
+                let catalogSpreadScore = stableCatalogSpreadScore(for: plant)
+                let beginnerBonus = plant.isBeginnerFriendly ? 0.05 : 0
+                let confidenceWeight = spot.confidence * 0.04
+                let total = min(
+                    1.0,
+                    (lightScore * 0.30)
+                        + (idealFitScore * 0.22)
+                        + (directionScore * 0.13)
+                        + (careScore * 0.12)
+                        + (specificityScore * 0.08)
+                        + (catalogSpreadScore * 0.06)
+                        + beginnerBonus
+                        + confidenceWeight
+                )
 
                 return RecommendationScore(
                     plant: plant,
@@ -97,7 +110,7 @@ struct RecommendationEngine {
         let upperBound = maxLux * (1 + tolerance)
 
         if lux >= minLux, lux <= maxLux {
-            return 1.0
+            return 0.72 + (scoreIdealLightFit(lux: lux, envelope: envelope) * 0.28)
         }
 
         if lux >= lowerBound, lux < minLux {
@@ -111,6 +124,13 @@ struct RecommendationEngine {
         return 0.15
     }
 
+    private func scoreIdealLightFit(lux: Double, envelope: LightEnvelope) -> Double {
+        let midpoint = (envelope.minLux + envelope.maxLux) / 2
+        let halfRange = max((envelope.maxLux - envelope.minLux) / 2, 1)
+        let distanceFromMidpoint = abs(lux - midpoint)
+        return min(max(1 - (distanceFromMidpoint / halfRange), 0.15), 1)
+    }
+
     private func scoreDirectionMatch(spot: SpotProfile, envelope: LightEnvelope) -> Double {
         guard !envelope.preferredDirections.isEmpty else { return 0.6 }
 
@@ -120,6 +140,21 @@ struct RecommendationEngine {
         }
 
         return 0.35
+    }
+
+    private func scoreCatalogSpecificity(plant: PlantProfile) -> Double {
+        let luxRange = max(plant.lightEnvelope.maxLux - plant.lightEnvelope.minLux, 1)
+        let rangeScore = 1 - min(max((luxRange - 900) / 5200, 0), 1)
+        let careSignalScore = plant.careProfile == nil ? 0.45 : 0.8
+        let productSignalScore = plant.productImageURL == nil ? 0.55 : 0.75
+        return min(max((rangeScore * 0.55) + (careSignalScore * 0.25) + (productSignalScore * 0.20), 0.2), 1)
+    }
+
+    private func stableCatalogSpreadScore(for plant: PlantProfile) -> Double {
+        let seed = plant.id.unicodeScalars.reduce(0) { partial, scalar in
+            ((partial * 31) + Int(scalar.value)) % 997
+        }
+        return Double(seed % 100) / 99.0
     }
 
     private func scoreCareContext(plant: PlantProfile, spot: SpotProfile) -> Double {
@@ -282,7 +317,6 @@ struct LLMRecommendationService {
                         return recommendation
                     }
 
-                    let adjustedScore = min(1, max(0, recommendation.score + (item.scoreAdjust ?? 0)))
                     var reasons = recommendation.reasons
                     if let why = item.why, !why.isEmpty {
                         reasons.insert(why, at: 0)
@@ -292,9 +326,9 @@ struct LLMRecommendationService {
                     }
                     return RecommendationScore(
                         plant: recommendation.plant,
-                        score: adjustedScore,
+                        score: recommendation.score,
                         reasons: Array(Set(reasons)).prefix(6).map { $0 },
-                        placementZone: zone(for: adjustedScore)
+                        placementZone: recommendation.placementZone
                     )
                 }
                 .sorted { lhs, rhs in

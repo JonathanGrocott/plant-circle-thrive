@@ -258,12 +258,3 @@ struct PlantCheckResult {
     var explanation: String
     var tips: [String]
 }
-
-struct ReportPayload: Codable {
-    var customerName: String
-    var customerEmail: String
-    var staffName: String
-    var notes: String
-    var snapshot: SensorSnapshot
-    var topRecommendations: [String]
-}

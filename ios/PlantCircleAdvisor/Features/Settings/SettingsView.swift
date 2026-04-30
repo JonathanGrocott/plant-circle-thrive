@@ -5,9 +5,6 @@ struct SettingsView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.modelContext) private var modelContext
 
-    let apiClient: APIClient
-
-    @State private var apiBaseURLText = ""
     @State private var syncStatus = ""
     @State private var showAPIKey = false
 
@@ -17,9 +14,9 @@ struct SettingsView: View {
         Form {
             Section {
                 PlantCircleHeroCard(
-                    title: "Plant Circle Preferences",
-                    subtitle: "Manage mode and catalog sync while keeping your advisor data fresh.",
-                    symbol: "slider.horizontal.3"
+                    title: appState.mode == .staff ? "Staff Settings" : "Plant Circle Settings",
+                    subtitle: appState.mode == .staff ? "Manage demo tools, catalog sync, and recommendation tuning." : "Manage your advisor experience.",
+                    symbol: appState.mode == .staff ? "person.crop.rectangle.stack" : "slider.horizontal.3"
                 )
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(Visibility.hidden)
@@ -35,74 +32,72 @@ struct SettingsView: View {
                 .pickerStyle(.segmented)
             }
 
-            Section("API") {
-                TextField("API Base URL", text: $apiBaseURLText)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .plantCircleField()
+            if appState.mode == .consumer {
+                Section("Advisor") {
+                    Button {
+                        appState.reopenAdvisorOnboarding()
+                    } label: {
+                        Label("Restart Advisor Setup", systemImage: "arrow.counterclockwise.circle")
+                    }
+                    .buttonStyle(PlantCircleSecondaryButtonStyle())
 
-                Button("Save API URL") {
-                    if let url = URL(string: apiBaseURLText) {
-                        appState.apiBaseURL = url
+                    if let latestSpot = appState.latestSpotProfile {
+                        LabeledContent("Latest light", value: "\(Int(latestSpot.normalizedLux.rounded())) lx")
+                        LabeledContent("Light category", value: latestSpot.lightCategory.rawValue.capitalized)
                     }
                 }
-                .buttonStyle(PlantCircleSecondaryButtonStyle())
+            } else {
+                Section("Staff Tools") {
+                    Button("Refresh Storefront Catalog") {
+                        Task {
+                            await syncCatalog()
+                        }
+                    }
+                    .buttonStyle(PlantCirclePrimaryButtonStyle())
 
-                Button("Sync Catalog") {
-                    Task {
-                        await syncCatalog()
+                    if !syncStatus.isEmpty {
+                        Text(syncStatus)
+                            .font(.footnote)
+                            .foregroundStyle(PlantCircleTheme.secondaryText)
                     }
                 }
-                .buttonStyle(PlantCirclePrimaryButtonStyle())
 
-                if !syncStatus.isEmpty {
-                    Text(syncStatus)
-                        .font(.footnote)
-                        .foregroundStyle(PlantCircleTheme.secondaryText)
-                }
-            }
+                Section("AI Recommendations") {
+                    Toggle("Enable AI Enhancements", isOn: $bindableAppState.aiRecommendationsEnabled)
 
-            Section("AI Recommendations") {
-                Toggle("Enable AI Recommendation Enhancements", isOn: $bindableAppState.aiRecommendationsEnabled)
+                    Toggle("Show API Key", isOn: $showAPIKey)
 
-                Toggle("Show API Key", isOn: $showAPIKey)
+                    if showAPIKey {
+                        TextField("OpenAI API Key", text: $bindableAppState.openAIAPIKey)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .plantCircleField()
+                    } else {
+                        SecureField("OpenAI API Key", text: $bindableAppState.openAIAPIKey)
+                            .plantCircleField()
+                    }
 
-                if showAPIKey {
-                    TextField("OpenAI API Key", text: $bindableAppState.openAIAPIKey)
+                    TextField("OpenAI Model", text: $bindableAppState.openAIModel)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .plantCircleField()
-                } else {
-                    SecureField("OpenAI API Key", text: $bindableAppState.openAIAPIKey)
-                        .plantCircleField()
                 }
-
-                TextField("OpenAI Model", text: $bindableAppState.openAIModel)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .plantCircleField()
-
-                Text("When enabled and key is set, scan recommendations are enriched with AI and tagged in results.")
-                    .font(.footnote)
-                    .foregroundStyle(PlantCircleTheme.secondaryText)
             }
         }
         .plantCircleForm()
         .plantCircleScreen()
         .navigationTitle("Settings")
-        .onAppear {
-            apiBaseURLText = appState.apiBaseURL.absoluteString
-        }
     }
 
     @MainActor
     private func syncCatalog() async {
         do {
-            let plants = try await apiClient.fetchCatalog(baseURL: appState.apiBaseURL)
+            let products = try await ShopifyCatalogService.fetchStorefrontProducts()
+            let plants = ShopifyCatalogService.buildCatalog(from: products, curatedSeeds: SeedCatalog.plants)
             try CatalogCacheService.upsert(plants: plants, context: modelContext)
-            syncStatus = "Catalog synced: \(plants.count) plants"
+            syncStatus = "Catalog refreshed: \(plants.count) plants"
         } catch {
-            syncStatus = "Sync failed. Using local cache."
+            syncStatus = "Refresh failed. Using local cache."
         }
     }
 }

@@ -125,16 +125,18 @@ struct ARPlacementView: View {
         }
         .background(PlantCircleTheme.canvas.ignoresSafeArea())
         .safeAreaInset(edge: .top, spacing: 0) {
-            if shouldShowLiveAR {
+            if shouldShowLiveAR && !showRecommendations {
                 topOverlay
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            bottomOverlay
-                .padding(.horizontal, shouldShowLiveAR ? 16 : 20)
-                .padding(.bottom, shouldShowLiveAR ? 12 : 18)
+            if !showRecommendations {
+                bottomOverlay
+                    .padding(.horizontal, shouldShowLiveAR ? 16 : 20)
+                    .padding(.bottom, shouldShowLiveAR ? 12 : 18)
+            }
         }
         .toolbar(shouldShowLiveAR ? .hidden : .visible, for: .navigationBar)
         .toolbar(shouldShowLiveAR ? .hidden : .visible, for: .tabBar)
@@ -144,9 +146,13 @@ struct ARPlacementView: View {
         .navigationDestination(isPresented: $showRecommendations) {
             RecommendationsView(
                 recommendations: appState.latestRecommendations,
+                recommendationEngine: recommendationEngine,
                 source: .arScan,
                 scanSummary: appState.latestARScanSummary,
-                spotProfile: appState.latestSpotProfile
+                spotProfile: appState.latestSpotProfile,
+                onStartOver: {
+                    resetToScanSetup()
+                }
             )
         }
         .task {
@@ -186,6 +192,15 @@ struct ARPlacementView: View {
 
     private var shouldShowLiveAR: Bool {
         appState.hasCompletedAdvisorOnboarding && appState.isARSessionActive
+    }
+
+    private func resetToScanSetup() {
+        appState.deactivateARSession()
+        latestARSummary = nil
+        showRecommendations = false
+        errorMessage = nil
+        arViewState = .idle
+        scanStartedAt = nil
     }
 
     private var readyToSubmit: Bool {
@@ -593,7 +608,7 @@ struct ARPlacementView: View {
                 analysisMessage = "Finalizing recommendation ranking."
             }
             let enrichment = await llmRecommendationService.enrichRecommendations(
-                Array(recommendations.prefix(10)),
+                Array(recommendations.prefix(6)),
                 spot: profile,
                 settings: appState.aiRecommendationSettings
             )
