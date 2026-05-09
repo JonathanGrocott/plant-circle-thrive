@@ -135,7 +135,9 @@ Warnings like missing `engine:*` materials can appear in Simulator and are typic
 
 - AR Advisor scan can collect samples and submit recommendations.
 - Suggested Plants page shows ranked matches.
+- Places tab ranks placement areas from the latest scan and can launch live placement for a selected plant.
 - Product deeplinks open the live Plant Circle storefront product pages.
+- Cart tab persists selected plants, updates quantities, and opens a Plant Circle cart URL when all items have variants.
 - Recommendation cards load live Plant Circle product images when the storefront is reachable.
 - `Check This Plant` from recommendations switches to the `Check` tab and preselects that plant.
 - Plant Check shows a live product image when available and a fallback image state when not.

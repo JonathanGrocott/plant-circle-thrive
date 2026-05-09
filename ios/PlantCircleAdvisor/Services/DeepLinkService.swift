@@ -15,6 +15,16 @@ enum DeepLinkService {
         storefrontProductURL(path: path)
     }
 
+    static func cartURL(items: [ShoppingCartItem]) -> URL? {
+        let cartLines = items.compactMap { item -> String? in
+            guard let variantID = item.variantID else { return nil }
+            return "\(variantID):\(max(1, item.quantity))"
+        }
+
+        guard !cartLines.isEmpty, cartLines.count == items.count else { return nil }
+        return url(for: "/cart/\(cartLines.joined(separator: ","))")
+    }
+
     private static func url(for path: String) -> URL {
         guard var components = URLComponents(url: resolvedStorefrontURL(from: path), resolvingAgainstBaseURL: false)
             ?? URLComponents(url: baseStorefrontURL, resolvingAgainstBaseURL: false)

@@ -13,6 +13,7 @@ enum SeedCatalog {
                 preferredDirections: [.east, .south, .southeast, .southwest],
                 tolerancePercent: 0.18
             ),
+            preferredLightCategories: [.medium, .directLight],
             isBeginnerFriendly: true,
             isPetSafe: false,
             productID: "pc_monstera_deliciosa",
@@ -30,6 +31,7 @@ enum SeedCatalog {
                 preferredDirections: [.north, .east, .west],
                 tolerancePercent: 0.30
             ),
+            preferredLightCategories: [.low, .medium],
             isBeginnerFriendly: true,
             isPetSafe: false,
             productID: "pc_zz_plant",
@@ -47,6 +49,7 @@ enum SeedCatalog {
                 preferredDirections: [.north, .east, .northeast],
                 tolerancePercent: 0.20
             ),
+            preferredLightCategories: [.medium],
             isBeginnerFriendly: false,
             isPetSafe: true,
             productID: "pc_calathea_orbifolia",
@@ -64,6 +67,7 @@ enum SeedCatalog {
                 preferredDirections: [.north, .east, .west, .northeast, .northwest],
                 tolerancePercent: 0.30
             ),
+            preferredLightCategories: [.low, .medium],
             isBeginnerFriendly: true,
             isPetSafe: false,
             productID: "pc_golden_pothos",
@@ -81,6 +85,7 @@ enum SeedCatalog {
                 preferredDirections: [.north, .east, .west],
                 tolerancePercent: 0.35
             ),
+            preferredLightCategories: [.low, .medium],
             isBeginnerFriendly: true,
             isPetSafe: false,
             productID: "pc_snake_plant",

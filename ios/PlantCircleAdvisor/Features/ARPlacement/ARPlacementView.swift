@@ -1,5 +1,6 @@
 import ARKit
 import AVFoundation
+import CoreImage
 import RealityKit
 import SwiftData
 import SwiftUI
@@ -40,6 +41,7 @@ struct ARPlacementView: View {
     @State private var errorMessage: String?
     @State private var arViewState: ARViewState = .idle
     @State private var scanStartedAt: Date?
+    @State private var latestARSnapshotImageData: Data?
 
     private let requiredSampleCount = 90
     private let minimumReadyScanDuration: TimeInterval = 8.0
@@ -107,6 +109,9 @@ struct ARPlacementView: View {
                     onSummaryUpdate: { summary in
                         latestARSummary = summary
                     },
+                    onSnapshotUpdate: { snapshotData in
+                        latestARSnapshotImageData = snapshotData
+                    },
                     onStateChange: { state in
                         arViewState = state
                     }
@@ -169,6 +174,8 @@ struct ARPlacementView: View {
             if isActive {
                 arViewState = .preparing
                 scanStartedAt = Date()
+                latestARSnapshotImageData = nil
+                appState.latestARSnapshotImageData = nil
                 analysisStage = .preparing
                 analysisProgress = 0
                 analysisMessage = ""
@@ -197,6 +204,8 @@ struct ARPlacementView: View {
     private func resetToScanSetup() {
         appState.deactivateARSession()
         latestARSummary = nil
+        latestARSnapshotImageData = nil
+        appState.latestARSnapshotImageData = nil
         showRecommendations = false
         errorMessage = nil
         arViewState = .idle
@@ -619,6 +628,7 @@ struct ARPlacementView: View {
             appState.latestSnapshot = snapshot
             appState.latestSpotProfile = profile
             appState.latestARScanSummary = latestARSummary
+            appState.latestARSnapshotImageData = latestARSnapshotImageData
             appState.latestRecommendations = enrichment.recommendations
             appState.latestRecommendationsUsedAI = enrichment.usedAI
             appState.latestRecommendationsAIModel = enrichment.model
@@ -704,10 +714,16 @@ private struct ARScanContextSheet: View {
 private struct ARCameraView: UIViewRepresentable {
     var target: ARPlacementTarget
     var onSummaryUpdate: (ARScanSummary) -> Void
+    var onSnapshotUpdate: (Data) -> Void
     var onStateChange: (ARViewState) -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(target: target, onSummaryUpdate: onSummaryUpdate, onStateChange: onStateChange)
+        Coordinator(
+            target: target,
+            onSummaryUpdate: onSummaryUpdate,
+            onSnapshotUpdate: onSnapshotUpdate,
+            onStateChange: onStateChange
+        )
     }
 
     func makeUIView(context: Context) -> ARView {
@@ -722,7 +738,7 @@ private struct ARCameraView: UIViewRepresentable {
 }
 
 private final class Coordinator: NSObject, ARSessionDelegate {
-    private struct ZoneTally {
+    private struct AreaTally {
         var best: Int = 0
         var acceptable: Int = 0
         var avoid: Int = 0
@@ -742,17 +758,74 @@ private final class Coordinator: NSObject, ARSessionDelegate {
             sampleCount += 1
         }
 
+        var averageDepthMeters: Double {
+            guard sampleCount > 0 else { return 0 }
+            return depthTotal / Double(sampleCount)
+        }
+
+        func summary(for area: ARPlacementArea) -> ARPlacementAreaSummary {
+            ARPlacementAreaSummary(
+                area: area,
+                bestSamples: best,
+                acceptableSamples: acceptable,
+                avoidSamples: avoid,
+                averageDepthMeters: averageDepthMeters
+            )
+        }
+    }
+
+    private struct ZoneTally {
+        var best: Int = 0
+        var acceptable: Int = 0
+        var avoid: Int = 0
+        var depthTotal: Double = 0
+        var sampleCount: Int = 0
+        var areaTallies: [ARPlacementArea: AreaTally] = [:]
+
+        mutating func record(zone: PlacementZone, depthMeters: Float, area: ARPlacementArea? = nil) {
+            switch zone {
+            case .best:
+                best += 1
+            case .acceptable:
+                acceptable += 1
+            case .avoid:
+                avoid += 1
+            }
+            depthTotal += Double(depthMeters)
+            sampleCount += 1
+
+            if let area {
+                areaTallies[area, default: AreaTally()].record(zone: zone, depthMeters: depthMeters)
+            }
+        }
+
         mutating func merge(_ other: ZoneTally) {
             best += other.best
             acceptable += other.acceptable
             avoid += other.avoid
             depthTotal += other.depthTotal
             sampleCount += other.sampleCount
+            for (area, tally) in other.areaTallies {
+                var current = areaTallies[area, default: AreaTally()]
+                current.best += tally.best
+                current.acceptable += tally.acceptable
+                current.avoid += tally.avoid
+                current.depthTotal += tally.depthTotal
+                current.sampleCount += tally.sampleCount
+                areaTallies[area] = current
+            }
         }
 
         var averageDepthMeters: Double {
             guard sampleCount > 0 else { return 0 }
             return depthTotal / Double(sampleCount)
+        }
+
+        var areaSummaries: [ARPlacementAreaSummary] {
+            ARPlacementArea.allCases.compactMap { area in
+                guard let tally = areaTallies[area], tally.sampleCount > 0 else { return nil }
+                return tally.summary(for: area)
+            }
         }
     }
 
@@ -761,10 +834,14 @@ private final class Coordinator: NSObject, ARSessionDelegate {
 
     private var target: ARPlacementTarget
     private var onSummaryUpdate: (ARScanSummary) -> Void
+    private var onSnapshotUpdate: (Data) -> Void
     private var onStateChange: (ARViewState) -> Void
     private var lastDepthUpdate = Date.distantPast
+    private var lastSnapshotUpdate = Date.distantPast
+    private let imageContext = CIContext()
     private var pointEntities: [ModelEntity] = []
     private var accumulatedTally = ZoneTally()
+    private var latestSurfacePatches: [ARPlacementSurfacePatch] = []
     private var accumulatedCameraTravelMeters: Double = 0
     private var lastCameraPosition: SIMD3<Float>?
     private var hasDeliveredFirstFrame = false
@@ -779,10 +856,12 @@ private final class Coordinator: NSObject, ARSessionDelegate {
     init(
         target: ARPlacementTarget,
         onSummaryUpdate: @escaping (ARScanSummary) -> Void,
+        onSnapshotUpdate: @escaping (Data) -> Void,
         onStateChange: @escaping (ARViewState) -> Void
     ) {
         self.target = target
         self.onSummaryUpdate = onSummaryUpdate
+        self.onSnapshotUpdate = onSnapshotUpdate
         self.onStateChange = onStateChange
         super.init()
     }
@@ -819,12 +898,15 @@ private final class Coordinator: NSObject, ARSessionDelegate {
             configuration.frameSemantics.insert(.sceneDepth)
         }
 
-        if ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh) {
+        if ARWorldTrackingConfiguration.supportsSceneReconstruction(.meshWithClassification) {
+            configuration.sceneReconstruction = .meshWithClassification
+        } else if ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh) {
             configuration.sceneReconstruction = .mesh
         }
 
         hasDeliveredFirstFrame = false
         accumulatedTally = ZoneTally()
+        latestSurfacePatches = []
         accumulatedCameraTravelMeters = 0
         lastCameraPosition = nil
         sessionStartDate = Date()
@@ -850,6 +932,7 @@ private final class Coordinator: NSObject, ARSessionDelegate {
         }
 
         let now = Date()
+        updateCameraSnapshot(frame: frame, now: now)
         guard now.timeIntervalSince(lastDepthUpdate) > 0.22 else { return }
         lastDepthUpdate = now
 
@@ -876,7 +959,9 @@ private final class Coordinator: NSObject, ARSessionDelegate {
             acceptableSamples: accumulatedTally.acceptable,
             avoidSamples: accumulatedTally.avoid,
             averageDepthMeters: accumulatedTally.averageDepthMeters,
-            cameraTravelMeters: accumulatedCameraTravelMeters
+            cameraTravelMeters: accumulatedCameraTravelMeters,
+            areaSummaries: accumulatedTally.areaSummaries,
+            surfacePatches: latestSurfacePatches
         )
 
         DispatchQueue.main.async {
@@ -910,6 +995,7 @@ private final class Coordinator: NSObject, ARSessionDelegate {
         guard let arView else { return }
         hasDeliveredFirstFrame = false
         accumulatedTally = ZoneTally()
+        latestSurfacePatches = []
         accumulatedCameraTravelMeters = 0
         lastCameraPosition = nil
         sessionStartDate = Date()
@@ -922,7 +1008,9 @@ private final class Coordinator: NSObject, ARSessionDelegate {
         if ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth) {
             configuration.frameSemantics.insert(.sceneDepth)
         }
-        if ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh) {
+        if ARWorldTrackingConfiguration.supportsSceneReconstruction(.meshWithClassification) {
+            configuration.sceneReconstruction = .meshWithClassification
+        } else if ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh) {
             configuration.sceneReconstruction = .mesh
         }
         arView.session.run(configuration, options: [.resetTracking, .removeExistingAnchors])
@@ -946,15 +1034,268 @@ private final class Coordinator: NSObject, ARSessionDelegate {
 
         let cameraPosition = frame.camera.transform.translation
         var tally = ZoneTally()
+        var patches: [ARPlacementSurfacePatch] = []
 
         for anchor in meshAnchors.prefix(20) {
             let meshPosition = anchor.transform.translation
             let depthEstimate = simd_distance(meshPosition, cameraPosition)
             let zoneEstimate = scorer.estimateZone(depthMeters: depthEstimate, target: target)
             tally.record(zone: zoneEstimate.zone, depthMeters: depthEstimate)
+            patches.append(contentsOf: surfacePatches(anchor: anchor, frame: frame, cameraPosition: cameraPosition))
+        }
+
+        if !patches.isEmpty {
+            latestSurfacePatches = Array(
+                coalescedSurfacePatches(from: patches)
+                    .sorted { $0.suitabilityScore > $1.suitabilityScore }
+                    .prefix(36)
+            )
         }
 
         return tally
+    }
+
+    private func surfacePatches(anchor: ARMeshAnchor, frame: ARFrame, cameraPosition: SIMD3<Float>) -> [ARPlacementSurfacePatch] {
+        let geometry = anchor.geometry
+        let faceCount = geometry.faces.count
+        guard faceCount > 0 else { return [] }
+
+        let imageResolution = frame.camera.imageResolution
+        let viewportSize = CGSize(width: imageResolution.height, height: imageResolution.width)
+        let faceStep = max(faceCount / 140, 1)
+        var patches: [ARPlacementSurfacePatch] = []
+
+        for faceIndex in stride(from: 0, to: faceCount, by: faceStep) {
+            guard let indices = geometry.vertexIndices(forFaceAt: faceIndex), indices.count == 3 else {
+                continue
+            }
+
+            let localVertices = indices.map { geometry.vertex(at: $0) }
+            let worldVertices = localVertices.map { vertex -> SIMD3<Float> in
+                let transformed = anchor.transform * SIMD4<Float>(vertex.x, vertex.y, vertex.z, 1)
+                return SIMD3<Float>(transformed.x, transformed.y, transformed.z)
+            }
+
+            let normal = triangleNormal(worldVertices)
+            let classification = geometry.surfaceKind(forFaceAt: faceIndex)
+            let flatness = abs(normal.y)
+            let classifiedPlacementSurface = classification.isPlacementCandidate
+            let contextualSurface = classification == .window || classification == .wall || classification == .door
+            guard flatness > 0.28 || classifiedPlacementSurface || contextualSurface else { continue }
+
+            let center = (worldVertices[0] + worldVertices[1] + worldVertices[2]) / 3
+            let depthEstimate = simd_distance(center, cameraPosition)
+            guard depthEstimate.isFinite, depthEstimate > 0.25, depthEstimate < 4.2 else { continue }
+
+            let projected = worldVertices.map {
+                frame.camera.projectPoint($0, orientation: .portrait, viewportSize: viewportSize)
+            }
+            guard projected.allSatisfy({ $0.x.isFinite && $0.y.isFinite }) else { continue }
+
+            let normalizedPoints = projected.map {
+                ARNormalizedPoint(
+                    x: min(max(Double($0.x / viewportSize.width), 0), 1),
+                    y: min(max(Double($0.y / viewportSize.height), 0), 1)
+                )
+            }
+
+            let estimate = scorer.estimateZone(depthMeters: depthEstimate, target: target)
+            let area = placementArea(
+                normalizedX: normalizedPoints.map(\.x).reduce(0, +) / Double(normalizedPoints.count),
+                depthMeters: depthEstimate
+            )
+            let surfaceKind: ARPlacementSurfaceKind = flatness > 0.42 || classifiedPlacementSurface || contextualSurface ? classification : .unknown
+            let flatBonus = surfaceKind.isPlacementCandidate ? min(0.18, 0.06 + (Double(flatness) * 0.14)) : -0.18
+            let suitability = min(1, max(0, placementWeight(for: estimate.zone) + flatBonus))
+
+            patches.append(
+                ARPlacementSurfacePatch(
+                    id: "\(anchor.identifier.uuidString)-\(faceIndex)",
+                    area: area,
+                    kind: surfaceKind,
+                    points: expandedPolygon(points: normalizedPoints, minimumSpan: surfaceKind == .unknown ? 0.035 : 0.075),
+                    worldPoints: worldVertices.map { vertex in
+                        ARWorldPoint(
+                            x: Double(vertex.x - cameraPosition.x),
+                            y: Double(vertex.y - cameraPosition.y),
+                            z: Double(vertex.z - cameraPosition.z)
+                        )
+                    },
+                    suitabilityScore: suitability,
+                    qualityZone: surfaceKind.isPlacementCandidate ? estimate.zone : .avoid,
+                    estimatedLux: estimate.estimatedLux,
+                    averageDepthMeters: Double(depthEstimate),
+                    sampleCount: 1
+                )
+            )
+        }
+
+        return patches
+    }
+
+    private func coalescedSurfacePatches(from patches: [ARPlacementSurfacePatch]) -> [ARPlacementSurfacePatch] {
+        let groups = Dictionary(grouping: patches) { patch in
+            SurfacePatchGroupKey(area: patch.area, zone: patch.qualityZone, kind: patch.kind)
+        }
+
+        return groups.compactMap { key, group in
+            guard !group.isEmpty else { return nil }
+            let allPoints = group.flatMap(\.points)
+            let allWorldPoints = group.flatMap(\.worldPoints)
+            guard let firstPoint = allPoints.first else { return nil }
+
+            var minX = firstPoint.x
+            var maxX = firstPoint.x
+            var minY = firstPoint.y
+            var maxY = firstPoint.y
+            for point in allPoints {
+                minX = min(minX, point.x)
+                maxX = max(maxX, point.x)
+                minY = min(minY, point.y)
+                maxY = max(maxY, point.y)
+            }
+
+            let padding = key.kind == .unknown ? 0.035 : 0.065
+            minX = max(0, minX - padding)
+            maxX = min(1, maxX + padding)
+            minY = max(0, minY - padding)
+            maxY = min(1, maxY + padding)
+
+            let points = [
+                ARNormalizedPoint(x: minX, y: minY),
+                ARNormalizedPoint(x: maxX, y: minY),
+                ARNormalizedPoint(x: maxX, y: maxY),
+                ARNormalizedPoint(x: minX, y: maxY),
+            ]
+            let worldPoints = coalescedWorldOutline(from: allWorldPoints, fallback: group)
+            let sampleCount = group.reduce(0) { $0 + $1.sampleCount }
+            let suitability = group.reduce(0) { $0 + $1.suitabilityScore } / Double(group.count)
+            let estimatedLux = group.reduce(0) { $0 + $1.estimatedLux } / Double(group.count)
+            let averageDepth = group.reduce(0) { $0 + $1.averageDepthMeters } / Double(group.count)
+
+            return ARPlacementSurfacePatch(
+                id: "\(key.area.rawValue)-\(key.kind.rawValue)-\(key.zone.rawValue)",
+                area: key.area,
+                kind: key.kind,
+                points: points,
+                worldPoints: worldPoints,
+                suitabilityScore: suitability,
+                qualityZone: key.zone,
+                estimatedLux: estimatedLux,
+                averageDepthMeters: averageDepth,
+                sampleCount: sampleCount
+            )
+        }
+    }
+
+    private func coalescedWorldOutline(from points: [ARWorldPoint], fallback group: [ARPlacementSurfacePatch]) -> [ARWorldPoint] {
+        guard let first = points.first else {
+            guard let fallbackPatch = group.first else { return [] }
+            let depth = fallbackPatch.averageDepthMeters
+            return fallbackPatch.points.map { point in
+                ARWorldPoint(
+                    x: (point.x - 0.5) * 2.4,
+                    y: 0,
+                    z: -depth
+                )
+            }
+        }
+
+        var minX = first.x
+        var maxX = first.x
+        var minY = first.y
+        var maxY = first.y
+        var minZ = first.z
+        var maxZ = first.z
+        for point in points {
+            minX = min(minX, point.x)
+            maxX = max(maxX, point.x)
+            minY = min(minY, point.y)
+            maxY = max(maxY, point.y)
+            minZ = min(minZ, point.z)
+            maxZ = max(maxZ, point.z)
+        }
+
+        let width = max(maxX - minX, 0.16)
+        let depth = max(maxZ - minZ, 0.16)
+        let height = max(maxY - minY, 0.16)
+        let centerX = (minX + maxX) / 2
+        let centerY = (minY + maxY) / 2
+        let centerZ = (minZ + maxZ) / 2
+        let dominantVertical = height > max(width, depth) * 0.65
+
+        if dominantVertical {
+            let halfWidth = max(width, 0.22) / 2
+            let halfHeight = max(height, 0.28) / 2
+            return [
+                ARWorldPoint(x: centerX - halfWidth, y: centerY - halfHeight, z: centerZ),
+                ARWorldPoint(x: centerX + halfWidth, y: centerY - halfHeight, z: centerZ),
+                ARWorldPoint(x: centerX + halfWidth, y: centerY + halfHeight, z: centerZ),
+                ARWorldPoint(x: centerX - halfWidth, y: centerY + halfHeight, z: centerZ),
+            ]
+        }
+
+        let halfWidth = max(width, 0.24) / 2
+        let halfDepth = max(depth, 0.24) / 2
+        return [
+            ARWorldPoint(x: centerX - halfWidth, y: centerY, z: centerZ - halfDepth),
+            ARWorldPoint(x: centerX + halfWidth, y: centerY, z: centerZ - halfDepth),
+            ARWorldPoint(x: centerX + halfWidth, y: centerY, z: centerZ + halfDepth),
+            ARWorldPoint(x: centerX - halfWidth, y: centerY, z: centerZ + halfDepth),
+        ]
+    }
+
+    private func expandedPolygon(points: [ARNormalizedPoint], minimumSpan: Double) -> [ARNormalizedPoint] {
+        guard !points.isEmpty else { return points }
+
+        let centerX = points.map(\.x).reduce(0, +) / Double(points.count)
+        let centerY = points.map(\.y).reduce(0, +) / Double(points.count)
+
+        var expanded = points.map { point in
+            ARNormalizedPoint(
+                x: centerX + ((point.x - centerX) * 2.4),
+                y: centerY + ((point.y - centerY) * 2.4)
+            )
+        }
+
+        let minX = expanded.map(\.x).min() ?? centerX
+        let maxX = expanded.map(\.x).max() ?? centerX
+        let minY = expanded.map(\.y).min() ?? centerY
+        let maxY = expanded.map(\.y).max() ?? centerY
+        if max(maxX - minX, maxY - minY) < minimumSpan {
+            let halfSpan = minimumSpan / 2
+            expanded = [
+                ARNormalizedPoint(x: centerX - halfSpan, y: centerY - halfSpan),
+                ARNormalizedPoint(x: centerX + halfSpan, y: centerY - halfSpan),
+                ARNormalizedPoint(x: centerX + halfSpan, y: centerY + halfSpan),
+                ARNormalizedPoint(x: centerX - halfSpan, y: centerY + halfSpan),
+            ]
+        }
+
+        return expanded.map {
+            ARNormalizedPoint(
+                x: min(max($0.x, 0), 1),
+                y: min(max($0.y, 0), 1)
+            )
+        }
+    }
+
+    private func triangleNormal(_ vertices: [SIMD3<Float>]) -> SIMD3<Float> {
+        guard vertices.count == 3 else { return SIMD3<Float>(0, 1, 0) }
+        let edgeA = vertices[1] - vertices[0]
+        let edgeB = vertices[2] - vertices[0]
+        let normal = simd_cross(edgeA, edgeB)
+        let length = simd_length(normal)
+        guard length > 0 else { return SIMD3<Float>(0, 1, 0) }
+        return normal / length
+    }
+
+    private func placementWeight(for zone: PlacementZone) -> Double {
+        switch zone {
+        case .best: 0.82
+        case .acceptable: 0.56
+        case .avoid: 0.22
+        }
     }
 
     private func configureCoachingOverlay(in arView: ARView) {
@@ -1026,7 +1367,7 @@ private final class Coordinator: NSObject, ARSessionDelegate {
                 let worldPosition = SIMD3<Float>(worldPoint.x, worldPoint.y, worldPoint.z)
 
                 let estimate = scorer.estimateZone(depthMeters: depth, target: target)
-                tally.record(zone: estimate.zone, depthMeters: depth)
+                tally.record(zone: estimate.zone, depthMeters: depth, area: placementArea(xStep: xStep, depthMeters: depth))
 
                 let entity = pointEntity(at: pointIndex)
                 entity.position = worldPosition
@@ -1045,6 +1386,54 @@ private final class Coordinator: NSObject, ARSessionDelegate {
 
         hideUnusedPointEntities(startingAt: pointIndex)
         return tally
+    }
+
+    private func placementArea(xStep: Int, depthMeters: Float) -> ARPlacementArea {
+        let horizontalIndex = min(2, max(0, Int((Double(xStep) / Double(max(pointSampleX - 1, 1))) * 3.0)))
+        return placementArea(horizontalIndex: horizontalIndex, depthMeters: depthMeters)
+    }
+
+    private func placementArea(normalizedX: Double, depthMeters: Float) -> ARPlacementArea {
+        let horizontalIndex = min(2, max(0, Int(normalizedX * 3.0)))
+        return placementArea(horizontalIndex: horizontalIndex, depthMeters: depthMeters)
+    }
+
+    private func placementArea(horizontalIndex: Int, depthMeters: Float) -> ARPlacementArea {
+        let depthBand: Int
+        if depthMeters < 1.0 {
+            depthBand = 0
+        } else if depthMeters < 2.0 {
+            depthBand = 1
+        } else {
+            depthBand = 2
+        }
+
+        switch (depthBand, horizontalIndex) {
+        case (0, 0): return .frontLeft
+        case (0, 1): return .frontCenter
+        case (0, 2): return .frontRight
+        case (1, 0): return .middleLeft
+        case (1, 1): return .middleCenter
+        case (1, 2): return .middleRight
+        case (2, 0): return .backLeft
+        case (2, 1): return .backCenter
+        default: return .backRight
+        }
+    }
+
+    private func updateCameraSnapshot(frame: ARFrame, now: Date) {
+        guard now.timeIntervalSince(lastSnapshotUpdate) > 1.2 else { return }
+        lastSnapshotUpdate = now
+
+        let pixelBuffer = frame.capturedImage
+        let ciImage = CIImage(cvPixelBuffer: pixelBuffer).oriented(.right)
+        guard let cgImage = imageContext.createCGImage(ciImage, from: ciImage.extent) else { return }
+        let image = UIImage(cgImage: cgImage)
+        guard let data = image.jpegData(compressionQuality: 0.58) else { return }
+
+        DispatchQueue.main.async {
+            self.onSnapshotUpdate(data)
+        }
     }
 
     private func pointEntity(at index: Int) -> ModelEntity {
@@ -1086,5 +1475,65 @@ private final class Coordinator: NSObject, ARSessionDelegate {
 private extension simd_float4x4 {
     var translation: SIMD3<Float> {
         SIMD3<Float>(columns.3.x, columns.3.y, columns.3.z)
+    }
+}
+
+private struct SurfacePatchGroupKey: Hashable {
+    var area: ARPlacementArea
+    var zone: PlacementZone
+    var kind: ARPlacementSurfaceKind
+}
+
+private extension ARMeshGeometry {
+    func vertex(at index: Int) -> SIMD3<Float> {
+        let vertices = vertices
+        let pointer = vertices.buffer.contents()
+            .advanced(by: vertices.offset + (vertices.stride * index))
+            .assumingMemoryBound(to: SIMD3<Float>.self)
+        return pointer.pointee
+    }
+
+    func vertexIndices(forFaceAt index: Int) -> [Int]? {
+        let faces = faces
+        guard faces.indexCountPerPrimitive == 3 else { return nil }
+
+        let baseAddress = faces.buffer.contents()
+            .advanced(by: index * faces.indexCountPerPrimitive * faces.bytesPerIndex)
+
+        return (0..<faces.indexCountPerPrimitive).map { offset in
+            let indexAddress = baseAddress.advanced(by: offset * faces.bytesPerIndex)
+            if faces.bytesPerIndex == MemoryLayout<UInt16>.size {
+                return Int(indexAddress.assumingMemoryBound(to: UInt16.self).pointee)
+            }
+            return Int(indexAddress.assumingMemoryBound(to: UInt32.self).pointee)
+        }
+    }
+
+    func surfaceKind(forFaceAt index: Int) -> ARPlacementSurfaceKind {
+        guard let classification, classification.count > index else { return .flatSurface }
+
+        let pointer = classification.buffer.contents()
+            .advanced(by: classification.offset + (classification.stride * index))
+            .assumingMemoryBound(to: UInt8.self)
+        let meshClassification = ARMeshClassification(rawValue: Int(pointer.pointee)) ?? .none
+
+        switch meshClassification {
+        case .ceiling:
+            return .ceiling
+        case .door:
+            return .door
+        case .floor:
+            return .floor
+        case .table:
+            return .table
+        case .seat:
+            return .seat
+        case .wall:
+            return .wall
+        case .window:
+            return .window
+        default:
+            return .flatSurface
+        }
     }
 }

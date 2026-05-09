@@ -22,7 +22,7 @@ struct RecommendationEngine {
         case 700..<1800:
             category = .medium
         default:
-            category = .brightIndirect
+            category = .directLight
         }
 
         let directionAlignment = normalizedDirectionAlignment(
@@ -45,6 +45,7 @@ struct RecommendationEngine {
             .map { plant in
                 let lightScore = scoreLightMatch(lux: spot.normalizedLux, envelope: plant.lightEnvelope)
                 let idealFitScore = scoreIdealLightFit(lux: spot.normalizedLux, envelope: plant.lightEnvelope)
+                let zoneScore = scoreLightZoneMatch(spot: spot, plant: plant)
                 let directionScore = scoreDirectionMatch(spot: spot, envelope: plant.lightEnvelope)
                 let careScore = scoreCareContext(plant: plant, spot: spot)
                 let specificityScore = scoreCatalogSpecificity(plant: plant)
@@ -53,8 +54,9 @@ struct RecommendationEngine {
                 let confidenceWeight = spot.confidence * 0.04
                 let total = min(
                     1.0,
-                    (lightScore * 0.30)
-                        + (idealFitScore * 0.22)
+                    (lightScore * 0.24)
+                        + (idealFitScore * 0.18)
+                        + (zoneScore * 0.16)
                         + (directionScore * 0.13)
                         + (careScore * 0.12)
                         + (specificityScore * 0.08)
@@ -66,7 +68,7 @@ struct RecommendationEngine {
                 return RecommendationScore(
                     plant: plant,
                     score: total,
-                    reasons: reasons(for: plant, score: total, spot: spot, careScore: careScore),
+                    reasons: reasons(for: plant, score: total, spot: spot, careScore: careScore, zoneScore: zoneScore),
                     placementZone: zone(for: total)
                 )
             }
@@ -142,6 +144,26 @@ struct RecommendationEngine {
         return 0.35
     }
 
+    private func scoreLightZoneMatch(spot: SpotProfile, plant: PlantProfile) -> Double {
+        let zones = plant.preferredLightCategories.isEmpty
+            ? PlantProfile.inferPreferredLightCategories(from: plant.lightEnvelope)
+            : plant.preferredLightCategories
+
+        if zones.contains(spot.lightCategory) {
+            return 1.0
+        }
+
+        if spot.lightCategory == .medium {
+            return 0.55
+        }
+
+        if zones.contains(.medium) {
+            return 0.42
+        }
+
+        return 0.18
+    }
+
     private func scoreCatalogSpecificity(plant: PlantProfile) -> Double {
         let luxRange = max(plant.lightEnvelope.maxLux - plant.lightEnvelope.minLux, 1)
         let rangeScore = 1 - min(max((luxRange - 900) / 5200, 0), 1)
@@ -201,8 +223,15 @@ struct RecommendationEngine {
         return min(difference, 360 - difference)
     }
 
-    private func reasons(for plant: PlantProfile, score: Double, spot: SpotProfile, careScore: Double) -> [String] {
+    private func reasons(for plant: PlantProfile, score: Double, spot: SpotProfile, careScore: Double, zoneScore: Double) -> [String] {
         var messages = [String]()
+
+        let zoneNames = plant.preferredLightCategories.map(\.title).joined(separator: ", ")
+        if zoneScore >= 0.9 {
+            messages.append("Matches the \(spot.lightCategory.title) zone from this scan.")
+        } else if !zoneNames.isEmpty {
+            messages.append("Best in \(zoneNames); this scan reads as \(spot.lightCategory.title).")
+        }
 
         if spot.normalizedLux >= plant.lightEnvelope.minLux && spot.normalizedLux <= plant.lightEnvelope.maxLux {
             messages.append("Light level is within the ideal range.")
@@ -356,6 +385,7 @@ struct LLMRecommendationService {
 
         Scan:
         - lux: \(Int(spot.normalizedLux))
+        - lightZone: \(spot.lightCategory.title)
         - roomType: \(spot.context.roomType.rawValue)
         - windowDirection: \(spot.context.windowDirection.rawValue)
         - windowDistanceMeters: \(String(format: "%.1f", spot.context.windowDistanceMeters))
@@ -367,6 +397,7 @@ struct LLMRecommendationService {
             - id: \(candidate.plant.id)
               name: \(candidate.plant.name)
               currentScore: \(String(format: "%.3f", candidate.score))
+              preferredLightZones: \(candidate.plant.preferredLightCategories.map(\.title).joined(separator: ", "))
               minLux: \(Int(candidate.plant.lightEnvelope.minLux))
               maxLux: \(Int(candidate.plant.lightEnvelope.maxLux))
               careLevel: \(candidate.plant.careProfile?.careLevel.rawValue ?? "unknown")

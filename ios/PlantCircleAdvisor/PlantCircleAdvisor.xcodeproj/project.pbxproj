@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		0120AC13844B331DE71C3806 /* ScanSpotView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD1AC4C2C9AA5C411812223B /* ScanSpotView.swift */; };
 		13E8FC34A0A31CF4485CBF80 /* RecommendationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78A5FFA25DA39823C61E92C8 /* RecommendationsView.swift */; };
+		2714F9B753F648E0E1A65D5A /* ShoppingCartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A195B1EA82D1279E7D919713 /* ShoppingCartView.swift */; };
 		2ED2CFF068A6B46BEDAF59D6 /* RootTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2903514F703FCE72DE0D4589 /* RootTabView.swift */; };
 		416F721D32B927600D52DC0E /* AdvisorOnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C542C53DF33316E72035A90 /* AdvisorOnboardingView.swift */; };
 		41760A24E653E0EA858DB3B2 /* ShopifyCatalogService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85019BD59C887FFA810D74E1 /* ShopifyCatalogService.swift */; };
@@ -22,6 +23,8 @@
 		6CF2C833CC3468FD853DFB36 /* ShopifyCatalogServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9A6B1830A638D41F37932B5 /* ShopifyCatalogServiceTests.swift */; };
 		6EF5196368C0AE6A2B5544B6 /* DeepLinkServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41DBEC8C258C0214731BE47D /* DeepLinkServiceTests.swift */; };
 		7AC32211FE426621150FB0EC /* PlantProductImageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2C01DC5AA7DAAF3C45B8463 /* PlantProductImageView.swift */; };
+		7D4DAF09F9B5BB81D3333495 /* PlacementGuidanceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 371CFACE43ED7551B2DD9D2D /* PlacementGuidanceView.swift */; };
+		84438C9F258A2F66AD4D5340 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92A70B8DE866C3EAA3389236 /* APIClient.swift */; };
 		93B57BAF00FFA8934353BEB1 /* RecommendationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A6B3A1F51A7E42A9B61DD2E /* RecommendationEngine.swift */; };
 		97F9660C5E23CC65B8E33BB9 /* PlantCircleTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCE475FDD09FEF3D395ABC75 /* PlantCircleTheme.swift */; };
 		9F077932FD659B62861AF61F /* PermissionsCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AFF460C4C1DAB4E20EC9C3F /* PermissionsCard.swift */; };
@@ -48,6 +51,7 @@
 
 /* Begin PBXFileReference section */
 		2903514F703FCE72DE0D4589 /* RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootTabView.swift; sourceTree = "<group>"; };
+		371CFACE43ED7551B2DD9D2D /* PlacementGuidanceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlacementGuidanceView.swift; sourceTree = "<group>"; };
 		4154E84D719B8462809F7B2B /* PlantCircleAdvisor.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = PlantCircleAdvisor.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		41DBEC8C258C0214731BE47D /* DeepLinkServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepLinkServiceTests.swift; sourceTree = "<group>"; };
 		4AFF460C4C1DAB4E20EC9C3F /* PermissionsCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionsCard.swift; sourceTree = "<group>"; };
@@ -60,10 +64,12 @@
 		85019BD59C887FFA810D74E1 /* ShopifyCatalogService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShopifyCatalogService.swift; sourceTree = "<group>"; };
 		85AAFDDA279BF635CDCA3E88 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
 		8DABC63E1BB8852262AF244B /* SensorFusionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensorFusionService.swift; sourceTree = "<group>"; };
+		92A70B8DE866C3EAA3389236 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
 		9368BF94D54B57DA604208FC /* ARPlacementZoneScorerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARPlacementZoneScorerTests.swift; sourceTree = "<group>"; };
 		9606B3B07DDB9E97E5B7FF5F /* PersistenceModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersistenceModels.swift; sourceTree = "<group>"; };
 		9C542C53DF33316E72035A90 /* AdvisorOnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdvisorOnboardingView.swift; sourceTree = "<group>"; };
 		A034C1FA5E80B17709343DF2 /* ARPlacementView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARPlacementView.swift; sourceTree = "<group>"; };
+		A195B1EA82D1279E7D919713 /* ShoppingCartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShoppingCartView.swift; sourceTree = "<group>"; };
 		ACA6F7A7ACE7A9FA6734E6A0 /* CatalogCacheService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogCacheService.swift; sourceTree = "<group>"; };
 		B0EF6CD6DA59B0F8C33F02D3 /* SeedCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeedCatalog.swift; sourceTree = "<group>"; };
 		C39FEB2566D8F56B441A7F0D /* PlantCircleAdvisorApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlantCircleAdvisorApp.swift; sourceTree = "<group>"; };
@@ -141,6 +147,7 @@
 		9157DB8ADFB5A738E501AE4A /* Recommendations */ = {
 			isa = PBXGroup;
 			children = (
+				371CFACE43ED7551B2DD9D2D /* PlacementGuidanceView.swift */,
 				78A5FFA25DA39823C61E92C8 /* RecommendationsView.swift */,
 			);
 			path = Recommendations;
@@ -171,6 +178,7 @@
 			isa = PBXGroup;
 			children = (
 				1D3452669FC5B8E2654988AB /* ARPlacement */,
+				E8B2AEF39791B0C97B584958 /* Cart */,
 				C1F180ACB9FDCCCA809CB407 /* Onboarding */,
 				BEF13A58370CCD24CE25F9FF /* PlantCheck */,
 				9157DB8ADFB5A738E501AE4A /* Recommendations */,
@@ -197,6 +205,7 @@
 		B9173BB6B39F46A2525A42E5 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				92A70B8DE866C3EAA3389236 /* APIClient.swift */,
 				7F6DF5D05F2A6296932A3D72 /* ARPlacementZoneScorer.swift */,
 				ACA6F7A7ACE7A9FA6734E6A0 /* CatalogCacheService.swift */,
 				E09B3B814227A14749A0408E /* DeepLinkService.swift */,
@@ -233,6 +242,14 @@
 				4AFF460C4C1DAB4E20EC9C3F /* PermissionsCard.swift */,
 			);
 			path = Onboarding;
+			sourceTree = "<group>";
+		};
+		E8B2AEF39791B0C97B584958 /* Cart */ = {
+			isa = PBXGroup;
+			children = (
+				A195B1EA82D1279E7D919713 /* ShoppingCartView.swift */,
+			);
+			path = Cart;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -329,6 +346,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				84438C9F258A2F66AD4D5340 /* APIClient.swift in Sources */,
 				4689F31E56AB6F3A54C986DA /* ARPlacementView.swift in Sources */,
 				4EC0F849F2F18C8EA070FB53 /* ARPlacementZoneScorer.swift in Sources */,
 				416F721D32B927600D52DC0E /* AdvisorOnboardingView.swift in Sources */,
@@ -338,6 +356,7 @@
 				5E06088053BC8FFAE5FED941 /* DomainModels.swift in Sources */,
 				9F077932FD659B62861AF61F /* PermissionsCard.swift in Sources */,
 				4BEEAB86222D64032F71C03D /* PersistenceModels.swift in Sources */,
+				7D4DAF09F9B5BB81D3333495 /* PlacementGuidanceView.swift in Sources */,
 				D36D858255F0A3B682CD0A1B /* PlantCheckView.swift in Sources */,
 				E6EBCD00F3236CE6551DA619 /* PlantCircleAdvisorApp.swift in Sources */,
 				97F9660C5E23CC65B8E33BB9 /* PlantCircleTheme.swift in Sources */,
@@ -350,6 +369,7 @@
 				43E1DD6C392748028A4EF10B /* SensorFusionService.swift in Sources */,
 				494B250DC1157431C2A42A8F /* SettingsView.swift in Sources */,
 				41760A24E653E0EA858DB3B2 /* ShopifyCatalogService.swift in Sources */,
+				2714F9B753F648E0E1A65D5A /* ShoppingCartView.swift in Sources */,
 				E880FE2A2DD3D86887EE00B8 /* StaffReportView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

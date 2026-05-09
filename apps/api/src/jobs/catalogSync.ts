@@ -1,5 +1,28 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { fetchShopifyProducts, inferPlantProfileFromShopify } from "../services/shopify.js";
+
+function payloadFor(inferred: ReturnType<typeof inferPlantProfileFromShopify>) {
+  return {
+    name: inferred.name,
+    scientificName: inferred.scientificName,
+    shortDescription: inferred.shortDescription,
+    minLux: inferred.lightEnvelope.minLux,
+    maxLux: inferred.lightEnvelope.maxLux,
+    preferredDirections: inferred.lightEnvelope.preferredDirections,
+    tolerancePercent: inferred.lightEnvelope.tolerancePercent,
+    isBeginnerFriendly: inferred.isBeginnerFriendly,
+    isPetSafe: inferred.isPetSafe,
+    productId: inferred.productId,
+    productPath: inferred.productPath,
+    productImageUrl: inferred.productImageURL ?? null,
+    careProfile: inferred.careProfile as Prisma.InputJsonValue,
+    sourceMetadata: inferred.sourceMetadata as Prisma.InputJsonValue,
+    source: inferred.source,
+    reviewStatus: inferred.reviewStatus,
+    confidenceScore: inferred.confidenceScore
+  };
+}
 
 async function run() {
   const products = await fetchShopifyProducts(200);
@@ -7,42 +30,12 @@ async function run() {
 
   for (const product of products) {
     const inferred = inferPlantProfileFromShopify(product);
+    const payload = payloadFor(inferred);
 
     await prisma.plantProfile.upsert({
       where: { id: inferred.id },
-      update: {
-        name: inferred.name,
-        scientificName: inferred.scientificName,
-        shortDescription: inferred.shortDescription,
-        minLux: inferred.lightEnvelope.minLux,
-        maxLux: inferred.lightEnvelope.maxLux,
-        preferredDirections: inferred.lightEnvelope.preferredDirections,
-        tolerancePercent: inferred.lightEnvelope.tolerancePercent,
-        isBeginnerFriendly: inferred.isBeginnerFriendly,
-        isPetSafe: inferred.isPetSafe,
-        productId: inferred.productId,
-        productPath: inferred.productPath,
-        source: inferred.source,
-        reviewStatus: inferred.reviewStatus,
-        confidenceScore: inferred.confidenceScore
-      },
-      create: {
-        id: inferred.id,
-        name: inferred.name,
-        scientificName: inferred.scientificName,
-        shortDescription: inferred.shortDescription,
-        minLux: inferred.lightEnvelope.minLux,
-        maxLux: inferred.lightEnvelope.maxLux,
-        preferredDirections: inferred.lightEnvelope.preferredDirections,
-        tolerancePercent: inferred.lightEnvelope.tolerancePercent,
-        isBeginnerFriendly: inferred.isBeginnerFriendly,
-        isPetSafe: inferred.isPetSafe,
-        productId: inferred.productId,
-        productPath: inferred.productPath,
-        source: inferred.source,
-        reviewStatus: inferred.reviewStatus,
-        confidenceScore: inferred.confidenceScore
-      }
+      update: payload,
+      create: { id: inferred.id, ...payload }
     });
     synced += 1;
   }

@@ -1,4 +1,5 @@
 import cors from "@fastify/cors";
+import type { Prisma } from "@prisma/client";
 import Fastify from "fastify";
 import cron from "node-cron";
 import { env } from "./lib/env.js";
@@ -8,6 +9,28 @@ import { catalogRoutes } from "./routes/catalog.js";
 import { productRoutes } from "./routes/products.js";
 import { reportRoutes } from "./routes/reports.js";
 import { fetchShopifyProducts, inferPlantProfileFromShopify } from "./services/shopify.js";
+
+function payloadFor(inferred: ReturnType<typeof inferPlantProfileFromShopify>) {
+  return {
+    name: inferred.name,
+    scientificName: inferred.scientificName,
+    shortDescription: inferred.shortDescription,
+    minLux: inferred.lightEnvelope.minLux,
+    maxLux: inferred.lightEnvelope.maxLux,
+    preferredDirections: inferred.lightEnvelope.preferredDirections,
+    tolerancePercent: inferred.lightEnvelope.tolerancePercent,
+    isBeginnerFriendly: inferred.isBeginnerFriendly,
+    isPetSafe: inferred.isPetSafe,
+    productId: inferred.productId,
+    productPath: inferred.productPath,
+    productImageUrl: inferred.productImageURL ?? null,
+    careProfile: inferred.careProfile as Prisma.InputJsonValue,
+    sourceMetadata: inferred.sourceMetadata as Prisma.InputJsonValue,
+    source: inferred.source,
+    reviewStatus: inferred.reviewStatus,
+    confidenceScore: inferred.confidenceScore
+  };
+}
 
 const app = Fastify({ logger: true });
 await app.register(cors, { origin: true });
@@ -24,41 +47,11 @@ cron.schedule("0 * * * *", async () => {
     const products = await fetchShopifyProducts(80);
     for (const product of products) {
       const inferred = inferPlantProfileFromShopify(product);
+      const payload = payloadFor(inferred);
       await prisma.plantProfile.upsert({
         where: { id: inferred.id },
-        update: {
-          name: inferred.name,
-          scientificName: inferred.scientificName,
-          shortDescription: inferred.shortDescription,
-          minLux: inferred.lightEnvelope.minLux,
-          maxLux: inferred.lightEnvelope.maxLux,
-          preferredDirections: inferred.lightEnvelope.preferredDirections,
-          tolerancePercent: inferred.lightEnvelope.tolerancePercent,
-          isBeginnerFriendly: inferred.isBeginnerFriendly,
-          isPetSafe: inferred.isPetSafe,
-          productId: inferred.productId,
-          productPath: inferred.productPath,
-          source: inferred.source,
-          reviewStatus: inferred.reviewStatus,
-          confidenceScore: inferred.confidenceScore
-        },
-        create: {
-          id: inferred.id,
-          name: inferred.name,
-          scientificName: inferred.scientificName,
-          shortDescription: inferred.shortDescription,
-          minLux: inferred.lightEnvelope.minLux,
-          maxLux: inferred.lightEnvelope.maxLux,
-          preferredDirections: inferred.lightEnvelope.preferredDirections,
-          tolerancePercent: inferred.lightEnvelope.tolerancePercent,
-          isBeginnerFriendly: inferred.isBeginnerFriendly,
-          isPetSafe: inferred.isPetSafe,
-          productId: inferred.productId,
-          productPath: inferred.productPath,
-          source: inferred.source,
-          reviewStatus: inferred.reviewStatus,
-          confidenceScore: inferred.confidenceScore
-        }
+        update: payload,
+        create: { id: inferred.id, ...payload }
       });
     }
     app.log.info({ imported: products.length }, "hourly catalog sync finished");

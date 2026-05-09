@@ -63,6 +63,15 @@ struct RecommendationsView: View {
 
                 if source == .arScan {
                     Button {
+                        appState.selectedRootTab = .places
+                    } label: {
+                        Text("View Ideal Places")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(PlantCirclePrimaryButtonStyle())
+                    .disabled(scanSummary?.rankedAreaSummaries.isEmpty ?? true)
+
+                    Button {
                         if let onStartOver {
                             onStartOver()
                         } else {
@@ -117,7 +126,7 @@ struct RecommendationsView: View {
             if let spotProfile {
                 HStack(spacing: 14) {
                     stat(label: "Light", value: "\(Int(spotProfile.normalizedLux)) lx")
-                    stat(label: "Category", value: spotProfile.lightCategory.rawValue.capitalized)
+                    stat(label: "Light Zone", value: spotProfile.lightCategory.title)
                     stat(label: "Confidence", value: "\(Int(spotProfile.confidence * 100))%")
                 }
             }
@@ -193,6 +202,10 @@ struct RecommendationsView: View {
                 .foregroundStyle(PlantCircleTheme.secondaryText)
             }
 
+            Text("Zones: \(item.plant.preferredLightCategories.map(\.title).joined(separator: ", "))")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(PlantCircleTheme.secondaryText)
+
             ForEach(item.reasons, id: \.self) { reason in
                 Text("• \(reason)")
                     .font(.caption)
@@ -200,6 +213,33 @@ struct RecommendationsView: View {
             }
 
             VStack(spacing: 10) {
+                if item.plant.productVariantID != nil {
+                    let quantityInCart = appState.cartQuantity(for: item.plant)
+
+                    Button {
+                        addToCart(item.plant)
+                    } label: {
+                        Text(quantityInCart > 0 ? "Add Another" : "Add to Cart")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(PlantCirclePrimaryButtonStyle())
+                    .disabled(item.plant.isProductAvailable == false)
+
+                    if quantityInCart > 0 {
+                        Text("\(quantityInCart) in cart")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(PlantCircleTheme.secondaryText)
+                    }
+                }
+
+                Button {
+                    openURL(DeepLinkService.storefrontProductURL(path: item.plant.productPath))
+                } label: {
+                    Text("Open Product")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(PlantCircleSecondaryButtonStyle())
+
                 Button {
                     checkPlant(item.plant)
                 } label: {
@@ -216,6 +256,11 @@ struct RecommendationsView: View {
         let resolvedPlant = catalogPlantsByID[plant.id] ?? plant
         appState.selectedPlant = resolvedPlant
         plantCheckRoute = resolvedPlant
+    }
+
+    private func addToCart(_ plant: PlantProfile) {
+        let resolvedPlant = catalogPlantsByID[plant.id] ?? plant
+        appState.addToCart(resolvedPlant)
     }
 
     private func makeDisplayScores() -> [String: Int] {

@@ -43,7 +43,7 @@ struct SettingsView: View {
 
                     if let latestSpot = appState.latestSpotProfile {
                         LabeledContent("Latest light", value: "\(Int(latestSpot.normalizedLux.rounded())) lx")
-                        LabeledContent("Light category", value: latestSpot.lightCategory.rawValue.capitalized)
+                        LabeledContent("Light zone", value: latestSpot.lightCategory.title)
                     }
                 }
             } else {

@@ -1,5 +1,7 @@
 import type { FastifyInstance } from "fastify";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
+import type { careProfileSchema } from "../lib/schemas.js";
 import { adminPlantUpdateSchema } from "../lib/schemas.js";
 import { parseCsvPlantImport } from "../services/importer.js";
 import { fetchShopifyProducts, inferPlantProfileFromShopify } from "../services/shopify.js";
@@ -83,6 +85,9 @@ async function upsertProfile(
     isPetSafe: boolean;
     productId: string;
     productPath: string;
+    productImageURL?: string | null;
+    careProfile?: typeof careProfileSchema._type | null;
+    sourceMetadata?: Record<string, unknown>;
     source: string;
     reviewStatus: string;
     confidenceScore: number;
@@ -102,6 +107,9 @@ async function upsertProfile(
     isPetSafe: profile.isPetSafe,
     productId: profile.productId,
     productPath: profile.productPath,
+    productImageUrl: profile.productImageURL ?? null,
+    careProfile: profile.careProfile === undefined ? undefined : profile.careProfile as Prisma.InputJsonValue,
+    sourceMetadata: profile.sourceMetadata === undefined ? undefined : profile.sourceMetadata as Prisma.InputJsonValue,
     source: profile.source,
     reviewStatus: profile.reviewStatus,
     confidenceScore: profile.confidenceScore

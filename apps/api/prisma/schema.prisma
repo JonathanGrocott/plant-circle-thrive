@@ -20,6 +20,9 @@ model PlantProfile {
   isPetSafe          Boolean        @default(false)
   productId          String         @unique
   productPath        String
+  productImageUrl    String?
+  careProfile        Json?
+  sourceMetadata     Json?
   source             String         @default("curated")
   reviewStatus       String         @default("approved")
   confidenceScore    Float          @default(1)

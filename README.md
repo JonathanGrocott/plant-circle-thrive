@@ -13,11 +13,13 @@ Monorepo for the Plant Circle Indoor Advisor platform.
 - AR-first iOS advisor flow:
   - Scan a location in AR using scene depth/mesh + sensor fusion
   - Submit scan and get ranked plant recommendations
-  - Open Plant Circle storefront deeplinks directly
+  - Review ideal placement areas and live surface guidance for a selected plant
+  - Add recommended plants to an in-app cart and open Plant Circle storefront/cart deeplinks
 - Manual scan and plant-check fallback flows
 - Staff report generation flow
 - Plant Circle brand-themed UI system across iOS screens
-- Products API: https://plantcircle.com/products.json?limit=5&page=1
+- Live Shopify catalog enrichment with product images, variants, care metadata, and light categories
+- Products API: `https://plantcircle.com/products.json?limit=5&page=1`
 
 ## Prerequisites
 
@@ -75,8 +77,8 @@ pnpm --filter @plantcircle/api test
 pnpm --filter @plantcircle/api build
 pnpm --filter @plantcircle/admin build
 cd ios/PlantCircleAdvisor && xcodegen generate
-xcodebuild test -project ios/PlantCircleAdvisor/PlantCircleAdvisor.xcodeproj -scheme PlantCircleAdvisor -destination 'platform=iOS Simulator,name=iPhone 17'
-xcodebuild build -project ios/PlantCircleAdvisor/PlantCircleAdvisor.xcodeproj -scheme PlantCircleAdvisor -destination 'generic/platform=iOS'
+xcodebuild test -project PlantCircleAdvisor.xcodeproj -scheme PlantCircleAdvisor -destination 'platform=iOS Simulator,name=iPhone 17'
+xcodebuild build -project PlantCircleAdvisor.xcodeproj -scheme PlantCircleAdvisor -destination 'generic/platform=iOS'
 ```
 
 ## Release Readiness Checklist
@@ -86,6 +88,7 @@ xcodebuild build -project ios/PlantCircleAdvisor/PlantCircleAdvisor.xcodeproj -s
 - [ ] iOS simulator tests pass
 - [ ] iOS generic device build passes
 - [ ] AR advisor flow manually verified on a physical iPhone
-- [ ] Deep links open correct Plant Circle product pages
+- [ ] Placement guidance and cart flows are manually verified on a physical iPhone
+- [ ] Deep links open correct Plant Circle product pages and cart URLs
 - [ ] Any new env vars documented in `apps/api/.env.example`
 - [ ] `xcodegen generate` run after iOS source changes

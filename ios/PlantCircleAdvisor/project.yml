@@ -42,7 +42,7 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-scheme:
+schemes:
   PlantCircleAdvisor:
     build:
       targets:

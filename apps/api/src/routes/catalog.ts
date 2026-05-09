@@ -28,12 +28,40 @@ export async function catalogRoutes(app: FastifyInstance) {
           preferredDirections: plant.preferredDirections,
           tolerancePercent: plant.tolerancePercent
         },
+        preferredLightCategories: inferPreferredLightCategories(
+          plant.minLux,
+          plant.maxLux,
+          plant.tolerancePercent
+        ),
         isBeginnerFriendly: plant.isBeginnerFriendly,
         isPetSafe: plant.isPetSafe,
         productId: plant.productId,
-        productPath: plant.productPath
+        productPath: plant.productPath,
+        productImageURL: plant.productImageUrl,
+        careProfile: plant.careProfile,
+        source: plant.source,
+        sourceMetadata: plant.sourceMetadata,
+        confidenceScore: plant.confidenceScore
       })),
       cursor: plants.at(-1)?.updatedAt.toISOString() ?? null
     };
   });
+}
+
+function inferPreferredLightCategories(minLux: number, maxLux: number, tolerancePercent: number) {
+  const lowerBound = minLux * (1 - tolerancePercent);
+  const upperBound = maxLux * (1 + tolerancePercent);
+  const categories: Array<"low" | "medium" | "directLight"> = [];
+
+  if (lowerBound < 700) {
+    categories.push("low");
+  }
+  if (upperBound >= 700 && lowerBound < 1800) {
+    categories.push("medium");
+  }
+  if (upperBound >= 1800) {
+    categories.push("directLight");
+  }
+
+  return categories.length ? categories : ["medium"];
 }

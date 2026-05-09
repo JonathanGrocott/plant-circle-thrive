@@ -127,11 +127,15 @@ enum ShopifyCatalogService {
             scientificName: scientificName,
             shortDescription: shortDescription,
             lightEnvelope: lightEnvelope,
+            preferredLightCategories: inferPreferredLightCategories(for: searchable, envelope: lightEnvelope),
             isBeginnerFriendly: inferBeginnerFriendly(for: searchable),
             isPetSafe: inferPetSafety(for: searchable),
             productID: String(product.id),
             productPath: "/products/\(product.handle)",
             productImageURL: product.primaryImageURL,
+            productVariantID: product.cartVariant?.idString,
+            productPrice: product.cartVariant?.price,
+            isProductAvailable: product.cartVariant?.available,
             careProfile: careProfile
         )
     }
@@ -183,6 +187,28 @@ enum ShopifyCatalogService {
         )
     }
 
+    static func inferPreferredLightCategories(for text: String, envelope: LightEnvelope) -> [LightCategory] {
+        let normalized = text.lowercased()
+
+        if normalized.contains("direct sun") || normalized.contains("full sun") || normalized.contains("sunny spot") {
+            return [.directLight]
+        }
+
+        if normalized.contains("low light") || normalized.contains("shade") || normalized.contains("dark corner") {
+            return normalized.contains("medium") ? [.low, .medium] : [.low]
+        }
+
+        if normalized.contains("medium indirect") || normalized.contains("filtered light") || normalized.contains("bright to medium") {
+            return [.medium]
+        }
+
+        if normalized.contains("bright indirect") || normalized.contains("indirect light") || normalized.contains("avoid direct sunlight") {
+            return [.medium]
+        }
+
+        return PlantProfile.inferPreferredLightCategories(from: envelope)
+    }
+
     private static func merge(seed: PlantProfile, product: ShopifyProduct?) -> PlantProfile {
         guard let product else { return seed }
 
@@ -194,11 +220,15 @@ enum ShopifyCatalogService {
             scientificName: seed.scientificName,
             shortDescription: bodySummary,
             lightEnvelope: seed.lightEnvelope,
+            preferredLightCategories: seed.preferredLightCategories,
             isBeginnerFriendly: seed.isBeginnerFriendly,
             isPetSafe: seed.isPetSafe,
             productID: String(product.id),
             productPath: "/products/\(product.handle)",
             productImageURL: product.primaryImageURL,
+            productVariantID: product.cartVariant?.idString,
+            productPrice: product.cartVariant?.price,
+            isProductAvailable: product.cartVariant?.available,
             careProfile: inferCareProfile(
                 searchableText: searchableText(for: product),
                 plainText: htmlToPlainText(product.bodyHTML)
@@ -565,6 +595,7 @@ struct ShopifyProduct: Decodable {
     let tags: [String]
     let image: ShopifyImage?
     let images: [ShopifyImage]
+    let variants: [ShopifyVariant]
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -574,6 +605,7 @@ struct ShopifyProduct: Decodable {
         case tags
         case image
         case images
+        case variants
     }
 
     init(
@@ -583,7 +615,8 @@ struct ShopifyProduct: Decodable {
         bodyHTML: String,
         tags: [String],
         image: ShopifyImage?,
-        images: [ShopifyImage]
+        images: [ShopifyImage],
+        variants: [ShopifyVariant] = []
     ) {
         self.id = id
         self.title = title
@@ -592,6 +625,7 @@ struct ShopifyProduct: Decodable {
         self.tags = tags
         self.image = image
         self.images = images
+        self.variants = variants
     }
 
     init(from decoder: Decoder) throws {
@@ -602,6 +636,7 @@ struct ShopifyProduct: Decodable {
         bodyHTML = try container.decode(String.self, forKey: .bodyHTML)
         image = try container.decodeIfPresent(ShopifyImage.self, forKey: .image)
         images = try container.decodeIfPresent([ShopifyImage].self, forKey: .images) ?? []
+        variants = try container.decodeIfPresent([ShopifyVariant].self, forKey: .variants) ?? []
 
         if let arrayTags = try? container.decode([String].self, forKey: .tags) {
             tags = arrayTags
@@ -616,6 +651,28 @@ struct ShopifyProduct: Decodable {
 
     var primaryImageURL: String? {
         image?.sourceURL ?? images.first?.sourceURL
+    }
+
+    var cartVariant: ShopifyVariant? {
+        variants.first(where: \.available) ?? variants.first
+    }
+}
+
+struct ShopifyVariant: Decodable, Hashable {
+    let id: Int64
+    let title: String
+    let available: Bool
+    let price: String
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case title
+        case available
+        case price
+    }
+
+    var idString: String {
+        String(id)
     }
 }
 

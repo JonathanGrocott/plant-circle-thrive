@@ -34,6 +34,19 @@ before building or running tests.
 - `pnpm --filter @plantcircle/api sync:catalog`
 - `pnpm --filter @plantcircle/api seed:catalog`
 
+## Shopify Catalog Sync
+
+Live catalog sync uses the Shopify Admin GraphQL API so products can include rich
+care metadata from product metafields and Shopify metaobjects. Configure:
+
+- `SHOPIFY_STORE_DOMAIN`
+- `SHOPIFY_ADMIN_ACCESS_TOKEN`
+- `SHOPIFY_API_VERSION`
+
+The token needs `read_products` and `read_metaobjects`. The sync maps Shopify
+sunlight metaobjects into lux envelopes, humidity/care-level metafields into
+`careProfile`, and pet-safety characteristics into `isPetSafe`.
+
 ## Required Environment Variables
 
 - `DATABASE_URL`

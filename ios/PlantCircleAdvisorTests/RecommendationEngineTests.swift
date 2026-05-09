@@ -69,4 +69,50 @@ final class RecommendationEngineTests: XCTestCase {
 
         XCTAssertEqual(result.result, .fail)
     }
+
+    func testDirectLightZoneBoostsDirectLightPlants() {
+        let snapshot = SensorSnapshot(
+            timestamp: .now,
+            compassHeadingDegrees: 180,
+            estimatedLux: 2600,
+            lightConfidence: 0.9,
+            isLiDARAvailable: true,
+            hasDepthMesh: true
+        )
+        let context = SpotContext(
+            roomType: .livingRoom,
+            windowDistanceMeters: 0.8,
+            windowDirection: .south,
+            obstructionLevel: .none
+        )
+        let profile = engine.classifySpot(snapshot: snapshot, context: context)
+        let mediumPlant = makePlant(id: "medium", name: "Medium Plant", zones: [.medium])
+        let directPlant = makePlant(id: "direct", name: "Direct Plant", zones: [.directLight])
+
+        let recommendations = engine.recommend(for: profile, plants: [mediumPlant, directPlant])
+
+        XCTAssertEqual(profile.lightCategory, .directLight)
+        XCTAssertEqual(recommendations.first?.plant.id, "direct")
+    }
+
+    private func makePlant(id: String, name: String, zones: [LightCategory]) -> PlantProfile {
+        PlantProfile(
+            id: id,
+            name: name,
+            scientificName: name,
+            shortDescription: name,
+            lightEnvelope: LightEnvelope(
+                minLux: 900,
+                maxLux: 3200,
+                preferredDirections: [.south],
+                tolerancePercent: 0.3
+            ),
+            preferredLightCategories: zones,
+            isBeginnerFriendly: true,
+            isPetSafe: true,
+            productID: id,
+            productPath: "/products/\(id)",
+            productImageURL: nil
+        )
+    }
 }

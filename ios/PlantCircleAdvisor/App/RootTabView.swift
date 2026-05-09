@@ -20,6 +20,14 @@ struct RootTabView: View {
             }
 
             NavigationStack {
+                PlacementGuidanceView()
+            }
+            .tag(RootTab.places)
+            .tabItem {
+                Label("Places", systemImage: "mappin.and.ellipse")
+            }
+
+            NavigationStack {
                 ScanSpotView(sensorService: sensorService, recommendationEngine: recommendationEngine)
             }
             .tag(RootTab.manual)
@@ -34,6 +42,15 @@ struct RootTabView: View {
             .tabItem {
                 Label("Check", systemImage: "leaf.arrow.triangle.circlepath")
             }
+
+            NavigationStack {
+                ShoppingCartView()
+            }
+            .tag(RootTab.cart)
+            .tabItem {
+                Label("Cart", systemImage: appState.cartQuantity > 0 ? "cart.fill" : "cart")
+            }
+            .badge(appState.cartQuantity)
 
             NavigationStack {
                 StaffReportView()

@@ -54,6 +54,22 @@ struct PlantCheckView: View {
                             openURL(DeepLinkService.storefrontProductURL(path: selectedPlant.productPath))
                         }
                         .buttonStyle(PlantCircleSecondaryButtonStyle())
+
+                        if selectedPlant.productVariantID != nil {
+                            let quantityInCart = appState.cartQuantity(for: selectedPlant)
+
+                            Button(quantityInCart > 0 ? "Add Another" : "Add to Cart") {
+                                appState.addToCart(selectedPlant)
+                            }
+                            .buttonStyle(PlantCirclePrimaryButtonStyle())
+                            .disabled(selectedPlant.isProductAvailable == false)
+
+                            if quantityInCart > 0 {
+                                Text("\(quantityInCart) in cart")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(PlantCircleTheme.secondaryText)
+                            }
+                        }
                     }
                     .padding(.vertical, 6)
                 }
@@ -92,7 +108,7 @@ struct PlantCheckView: View {
             if let latestSpot = appState.latestSpotProfile {
                 Section("Current Spot") {
                     LabeledContent("Light", value: "\(Int(latestSpot.normalizedLux)) lx")
-                    LabeledContent("Category", value: latestSpot.lightCategory.rawValue.capitalized)
+                    LabeledContent("Light Zone", value: latestSpot.lightCategory.title)
                 }
             }
         }

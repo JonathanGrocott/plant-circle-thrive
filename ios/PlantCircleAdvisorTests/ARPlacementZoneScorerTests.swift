@@ -42,4 +42,33 @@ final class ARPlacementZoneScorerTests: XCTestCase {
         let estimate = scorer.estimateZone(depthMeters: 1.2, target: target)
         XCTAssertEqual(estimate.zone, .acceptable)
     }
+
+    func testAreaSummaryRanksBestMixedAreasFirst() {
+        let summary = ARScanSummary(
+            timestamp: .now,
+            bestSamples: 12,
+            acceptableSamples: 8,
+            avoidSamples: 6,
+            averageDepthMeters: 1.3,
+            areaSummaries: [
+                ARPlacementAreaSummary(
+                    area: .backRight,
+                    bestSamples: 1,
+                    acceptableSamples: 1,
+                    avoidSamples: 8,
+                    averageDepthMeters: 2.6
+                ),
+                ARPlacementAreaSummary(
+                    area: .middleCenter,
+                    bestSamples: 9,
+                    acceptableSamples: 3,
+                    avoidSamples: 0,
+                    averageDepthMeters: 1.4
+                )
+            ]
+        )
+
+        XCTAssertEqual(summary.rankedAreaSummaries.first?.area, .middleCenter)
+        XCTAssertEqual(summary.rankedAreaSummaries.first?.qualityZone, .best)
+    }
 }

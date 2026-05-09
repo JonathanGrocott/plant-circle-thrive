@@ -23,7 +23,8 @@ export function parseCsvPlantImport(csvContent: string) {
       isBeginnerFriendly: (record.is_beginner_friendly ?? "true").toLowerCase() === "true",
       isPetSafe: (record.is_pet_safe ?? "false").toLowerCase() === "true",
       productId: record.product_id,
-      productPath: record.product_path
+      productPath: record.product_path,
+      productImageURL: record.product_image_url || undefined
     })
   );
 }

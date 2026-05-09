@@ -38,6 +38,7 @@ enum CatalogCacheService {
                 existing.shortDescription = plant.shortDescription
                 existing.minLux = plant.lightEnvelope.minLux
                 existing.maxLux = plant.lightEnvelope.maxLux
+                existing.preferredLightCategoriesCSV = plant.preferredLightCategories.map(\.rawValue).joined(separator: ",")
                 existing.preferredDirectionsCSV = plant.lightEnvelope.preferredDirections.map(\.rawValue).joined(separator: ",")
                 existing.tolerancePercent = plant.lightEnvelope.tolerancePercent
                 existing.isBeginnerFriendly = plant.isBeginnerFriendly
@@ -45,6 +46,9 @@ enum CatalogCacheService {
                 existing.productID = plant.productID
                 existing.productPath = plant.productPath
                 existing.productImageURL = plant.productImageURL
+                existing.productVariantID = plant.productVariantID
+                existing.productPrice = plant.productPrice
+                existing.isProductAvailable = plant.isProductAvailable
                 existing.careLevelRaw = plant.careProfile?.careLevel.rawValue
                 existing.wateringIntervalDaysMin = plant.careProfile?.wateringIntervalDaysMin
                 existing.wateringIntervalDaysMax = plant.careProfile?.wateringIntervalDaysMax
@@ -71,6 +75,7 @@ enum CatalogCacheService {
             shortDescription: plant.shortDescription,
             minLux: plant.lightEnvelope.minLux,
             maxLux: plant.lightEnvelope.maxLux,
+            preferredLightCategoriesCSV: plant.preferredLightCategories.map(\.rawValue).joined(separator: ","),
             preferredDirectionsCSV: plant.lightEnvelope.preferredDirections.map(\.rawValue).joined(separator: ","),
             tolerancePercent: plant.lightEnvelope.tolerancePercent,
             isBeginnerFriendly: plant.isBeginnerFriendly,
@@ -78,6 +83,9 @@ enum CatalogCacheService {
             productID: plant.productID,
             productPath: plant.productPath,
             productImageURL: plant.productImageURL,
+            productVariantID: plant.productVariantID,
+            productPrice: plant.productPrice,
+            isProductAvailable: plant.isProductAvailable,
             careLevelRaw: plant.careProfile?.careLevel.rawValue,
             wateringIntervalDaysMin: plant.careProfile?.wateringIntervalDaysMin,
             wateringIntervalDaysMax: plant.careProfile?.wateringIntervalDaysMax,

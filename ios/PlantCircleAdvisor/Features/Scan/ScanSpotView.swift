@@ -93,7 +93,7 @@ struct ScanSpotView: View {
             if let profile = appState.latestSpotProfile {
                 Section("Latest Reading") {
                     LabeledContent("Estimated Lux", value: "\(Int(profile.normalizedLux)) lx")
-                    LabeledContent("Light Category", value: profile.lightCategory.rawValue.capitalized)
+                    LabeledContent("Light Zone", value: profile.lightCategory.title)
                     LabeledContent("Confidence", value: "\(Int(profile.confidence * 100))%")
                 }
             }

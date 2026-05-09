@@ -4,8 +4,10 @@ import Security
 
 enum RootTab: String, Codable, Hashable {
     case advisor
+    case places
     case manual
     case check
+    case cart
     case report
     case settings
 }
@@ -19,6 +21,7 @@ final class AppState {
         static let aiModel = "plantcircle.ai.model"
         static let aiAPIKeyAccount = "openai_api_key"
         static let userMode = "plantcircle.user.mode"
+        static let shoppingCart = "plantcircle.shopping.cart"
     }
 
     var mode: UserMode {
@@ -39,11 +42,15 @@ final class AppState {
     var isARSessionActive = false
     var latestSnapshot: SensorSnapshot?
     var latestARScanSummary: ARScanSummary?
+    var latestARSnapshotImageData: Data?
     var latestSpotProfile: SpotProfile?
     var latestRecommendations: [RecommendationScore] = []
     var latestRecommendationsUsedAI = false
     var latestRecommendationsAIModel: String?
     var selectedPlant: PlantProfile?
+    var cartItems: [ShoppingCartItem] {
+        didSet { persistCart() }
+    }
     var aiRecommendationsEnabled: Bool {
         didSet {
             UserDefaults.standard.set(aiRecommendationsEnabled, forKey: StorageKey.aiRecommendationsEnabled)
@@ -92,6 +99,14 @@ final class AppState {
         aiRecommendationsEnabled = defaults.bool(forKey: StorageKey.aiRecommendationsEnabled)
         openAIModel = defaults.string(forKey: StorageKey.aiModel) ?? "gpt-4o-mini"
         openAIAPIKey = KeychainService.read(account: StorageKey.aiAPIKeyAccount) ?? ""
+        if
+            let data = defaults.data(forKey: StorageKey.shoppingCart),
+            let decoded = try? JSONDecoder().decode([ShoppingCartItem].self, from: data)
+        {
+            cartItems = decoded
+        } else {
+            cartItems = []
+        }
     }
 
     func completeAdvisorOnboarding() {
@@ -121,9 +136,50 @@ final class AppState {
         )
     }
 
+    var cartQuantity: Int {
+        cartItems.reduce(0) { $0 + $1.quantity }
+    }
+
+    func addToCart(_ plant: PlantProfile, quantity: Int = 1) {
+        let normalizedQuantity = max(1, quantity)
+        if let index = cartItems.firstIndex(where: { $0.plant.id == plant.id }) {
+            cartItems[index].plant = plant
+            cartItems[index].quantity += normalizedQuantity
+        } else {
+            cartItems.append(ShoppingCartItem(plant: plant, quantity: normalizedQuantity))
+        }
+    }
+
+    func cartQuantity(for plant: PlantProfile) -> Int {
+        cartItems.first(where: { $0.plant.id == plant.id })?.quantity ?? 0
+    }
+
+    func updateCartQuantity(for itemID: ShoppingCartItem.ID, quantity: Int) {
+        guard let index = cartItems.firstIndex(where: { $0.id == itemID }) else { return }
+        if quantity <= 0 {
+            cartItems.remove(at: index)
+        } else {
+            cartItems[index].quantity = quantity
+        }
+    }
+
+    func removeCartItem(_ item: ShoppingCartItem) {
+        cartItems.removeAll { $0.id == item.id }
+    }
+
+    func clearCart() {
+        cartItems = []
+    }
+
     private func persistAdvisorContext() {
         guard let encoded = try? JSONEncoder().encode(advisorContext) else { return }
         UserDefaults.standard.set(encoded, forKey: StorageKey.advisorContext)
+    }
+
+    private func persistCart() {
+        guard let encoded = try? JSONEncoder().encode(cartItems) else { return }
+        UserDefaults.standard.removeObject(forKey: StorageKey.shoppingCart)
+        UserDefaults.standard.set(encoded, forKey: StorageKey.shoppingCart)
     }
 }
 

@@ -9,6 +9,7 @@ final class CachedPlant {
     var shortDescription: String
     var minLux: Double
     var maxLux: Double
+    var preferredLightCategoriesCSV: String?
     var preferredDirectionsCSV: String
     var tolerancePercent: Double
     var isBeginnerFriendly: Bool
@@ -16,6 +17,9 @@ final class CachedPlant {
     var productID: String
     var productPath: String
     var productImageURL: String?
+    var productVariantID: String?
+    var productPrice: String?
+    var isProductAvailable: Bool?
     var careLevelRaw: String?
     var wateringIntervalDaysMin: Double?
     var wateringIntervalDaysMax: Double?
@@ -34,6 +38,7 @@ final class CachedPlant {
         shortDescription: String,
         minLux: Double,
         maxLux: Double,
+        preferredLightCategoriesCSV: String? = nil,
         preferredDirectionsCSV: String,
         tolerancePercent: Double,
         isBeginnerFriendly: Bool,
@@ -41,6 +46,9 @@ final class CachedPlant {
         productID: String,
         productPath: String,
         productImageURL: String? = nil,
+        productVariantID: String? = nil,
+        productPrice: String? = nil,
+        isProductAvailable: Bool? = nil,
         careLevelRaw: String? = nil,
         wateringIntervalDaysMin: Double? = nil,
         wateringIntervalDaysMax: Double? = nil,
@@ -58,6 +66,7 @@ final class CachedPlant {
         self.shortDescription = shortDescription
         self.minLux = minLux
         self.maxLux = maxLux
+        self.preferredLightCategoriesCSV = preferredLightCategoriesCSV
         self.preferredDirectionsCSV = preferredDirectionsCSV
         self.tolerancePercent = tolerancePercent
         self.isBeginnerFriendly = isBeginnerFriendly
@@ -65,6 +74,9 @@ final class CachedPlant {
         self.productID = productID
         self.productPath = productPath
         self.productImageURL = productImageURL
+        self.productVariantID = productVariantID
+        self.productPrice = productPrice
+        self.isProductAvailable = isProductAvailable
         self.careLevelRaw = careLevelRaw
         self.wateringIntervalDaysMin = wateringIntervalDaysMin
         self.wateringIntervalDaysMax = wateringIntervalDaysMax
@@ -81,6 +93,9 @@ final class CachedPlant {
         let directions = preferredDirectionsCSV
             .split(separator: ",")
             .compactMap { WindowDirection(rawValue: String($0)) }
+        let lightCategories = preferredLightCategoriesCSV?
+            .split(separator: ",")
+            .compactMap { LightCategory(rawValue: String($0)) } ?? []
 
         return PlantProfile(
             id: id,
@@ -93,11 +108,15 @@ final class CachedPlant {
                 preferredDirections: directions,
                 tolerancePercent: tolerancePercent
             ),
+            preferredLightCategories: lightCategories,
             isBeginnerFriendly: isBeginnerFriendly,
             isPetSafe: isPetSafe,
             productID: productID,
             productPath: productPath,
             productImageURL: productImageURL,
+            productVariantID: productVariantID,
+            productPrice: productPrice,
+            isProductAvailable: isProductAvailable,
             careProfile: careProfile()
         )
     }
