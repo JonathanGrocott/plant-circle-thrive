@@ -838,6 +838,7 @@ private final class Coordinator: NSObject, ARSessionDelegate {
     private var onStateChange: (ARViewState) -> Void
     private var lastDepthUpdate = Date.distantPast
     private var lastSnapshotUpdate = Date.distantPast
+    private var lastSurfacePatchUpdate = Date.distantPast
     private let imageContext = CIContext()
     private var pointEntities: [ModelEntity] = []
     private var accumulatedTally = ZoneTally()
@@ -848,6 +849,11 @@ private final class Coordinator: NSObject, ARSessionDelegate {
     private var sessionStartDate = Date.distantPast
 
     private let maxPointCount = 120
+    private let maxMeshAnchorsPerUpdate = 12
+    private let maxSurfacePatchAnchorsPerUpdate = 6
+    private let maxSurfacePatchCandidatesPerUpdate = 72
+    private let maxSurfacePatchFacesPerAnchor = 48
+    private let surfacePatchRefreshInterval: TimeInterval = 0.75
     private let pointSampleX = 14
     private let pointSampleY = 10
     private var pointAnchor = AnchorEntity(world: .zero)
@@ -907,6 +913,7 @@ private final class Coordinator: NSObject, ARSessionDelegate {
         hasDeliveredFirstFrame = false
         accumulatedTally = ZoneTally()
         latestSurfacePatches = []
+        lastSurfacePatchUpdate = .distantPast
         accumulatedCameraTravelMeters = 0
         lastCameraPosition = nil
         sessionStartDate = Date()
@@ -946,7 +953,7 @@ private final class Coordinator: NSObject, ARSessionDelegate {
         lastCameraPosition = cameraPosition
 
         let depthTally = updateDepthZones(frame: frame)
-        let meshTally = updateMeshZones(frame: frame)
+        let meshTally = updateMeshZones(frame: frame, now: now)
         var combined = depthTally
         combined.merge(meshTally)
         if combined.sampleCount > 0 {
@@ -996,6 +1003,7 @@ private final class Coordinator: NSObject, ARSessionDelegate {
         hasDeliveredFirstFrame = false
         accumulatedTally = ZoneTally()
         latestSurfacePatches = []
+        lastSurfacePatchUpdate = .distantPast
         accumulatedCameraTravelMeters = 0
         lastCameraPosition = nil
         sessionStartDate = Date()
@@ -1027,7 +1035,7 @@ private final class Coordinator: NSObject, ARSessionDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 6, execute: workItem)
     }
 
-    private func updateMeshZones(frame: ARFrame) -> ZoneTally {
+    private func updateMeshZones(frame: ARFrame, now: Date) -> ZoneTally {
         let meshAnchors = frame.anchors.compactMap { $0 as? ARMeshAnchor }
 
         guard !meshAnchors.isEmpty else { return ZoneTally() }
@@ -1035,16 +1043,25 @@ private final class Coordinator: NSObject, ARSessionDelegate {
         let cameraPosition = frame.camera.transform.translation
         var tally = ZoneTally()
         var patches: [ARPlacementSurfacePatch] = []
+        let shouldRefreshPatches = now.timeIntervalSince(lastSurfacePatchUpdate) >= surfacePatchRefreshInterval
 
-        for anchor in meshAnchors.prefix(20) {
+        for anchor in meshAnchors.prefix(maxMeshAnchorsPerUpdate) {
             let meshPosition = anchor.transform.translation
             let depthEstimate = simd_distance(meshPosition, cameraPosition)
             let zoneEstimate = scorer.estimateZone(depthMeters: depthEstimate, target: target)
             tally.record(zone: zoneEstimate.zone, depthMeters: depthEstimate)
-            patches.append(contentsOf: surfacePatches(anchor: anchor, frame: frame, cameraPosition: cameraPosition))
         }
 
-        if !patches.isEmpty {
+        if shouldRefreshPatches {
+            lastSurfacePatchUpdate = now
+            for anchor in meshAnchors.prefix(maxSurfacePatchAnchorsPerUpdate) {
+                patches.append(contentsOf: surfacePatches(anchor: anchor, frame: frame, cameraPosition: cameraPosition))
+                if patches.count >= maxSurfacePatchCandidatesPerUpdate {
+                    patches = Array(patches.prefix(maxSurfacePatchCandidatesPerUpdate))
+                    break
+                }
+            }
+
             latestSurfacePatches = Array(
                 coalescedSurfacePatches(from: patches)
                     .sorted { $0.suitabilityScore > $1.suitabilityScore }
@@ -1062,10 +1079,11 @@ private final class Coordinator: NSObject, ARSessionDelegate {
 
         let imageResolution = frame.camera.imageResolution
         let viewportSize = CGSize(width: imageResolution.height, height: imageResolution.width)
-        let faceStep = max(faceCount / 140, 1)
+        let faceStep = max(faceCount / maxSurfacePatchFacesPerAnchor, 1)
         var patches: [ARPlacementSurfacePatch] = []
 
         for faceIndex in stride(from: 0, to: faceCount, by: faceStep) {
+            guard patches.count < maxSurfacePatchCandidatesPerUpdate else { break }
             guard let indices = geometry.vertexIndices(forFaceAt: faceIndex), indices.count == 3 else {
                 continue
             }
@@ -1081,7 +1099,8 @@ private final class Coordinator: NSObject, ARSessionDelegate {
             let flatness = abs(normal.y)
             let classifiedPlacementSurface = classification.isPlacementCandidate
             let contextualSurface = classification == .window || classification == .wall || classification == .door
-            guard flatness > 0.28 || classifiedPlacementSurface || contextualSurface else { continue }
+            let hasEnoughFlatnessSignal = flatness > 0.34
+            guard hasEnoughFlatnessSignal || classifiedPlacementSurface || contextualSurface else { continue }
 
             let center = (worldVertices[0] + worldVertices[1] + worldVertices[2]) / 3
             let depthEstimate = simd_distance(center, cameraPosition)
@@ -1104,7 +1123,14 @@ private final class Coordinator: NSObject, ARSessionDelegate {
                 normalizedX: normalizedPoints.map(\.x).reduce(0, +) / Double(normalizedPoints.count),
                 depthMeters: depthEstimate
             )
-            let surfaceKind: ARPlacementSurfaceKind = flatness > 0.42 || classifiedPlacementSurface || contextualSurface ? classification : .unknown
+            let surfaceKind: ARPlacementSurfaceKind
+            if classifiedPlacementSurface || contextualSurface {
+                surfaceKind = classification
+            } else if flatness > 0.48 {
+                surfaceKind = .flatSurface
+            } else {
+                surfaceKind = .unknown
+            }
             let flatBonus = surfaceKind.isPlacementCandidate ? min(0.18, 0.06 + (Double(flatness) * 0.14)) : -0.18
             let suitability = min(1, max(0, placementWeight(for: estimate.zone) + flatBonus))
 
@@ -1510,7 +1536,7 @@ private extension ARMeshGeometry {
     }
 
     func surfaceKind(forFaceAt index: Int) -> ARPlacementSurfaceKind {
-        guard let classification, classification.count > index else { return .flatSurface }
+        guard let classification, classification.count > index else { return .unknown }
 
         let pointer = classification.buffer.contents()
             .advanced(by: classification.offset + (classification.stride * index))
@@ -1533,7 +1559,7 @@ private extension ARMeshGeometry {
         case .window:
             return .window
         default:
-            return .flatSurface
+            return .unknown
         }
     }
 }

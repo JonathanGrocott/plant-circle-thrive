@@ -167,9 +167,9 @@ enum ARPlacementSurfaceKind: String, Codable, Hashable {
 
     var isPlacementCandidate: Bool {
         switch self {
-        case .floor, .table, .seat, .flatSurface, .unknown:
+        case .floor, .table, .seat, .flatSurface:
             true
-        case .ceiling, .door, .wall, .window:
+        case .ceiling, .door, .wall, .window, .unknown:
             false
         }
     }
